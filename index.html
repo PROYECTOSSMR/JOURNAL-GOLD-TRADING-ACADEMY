@@ -259,7 +259,7 @@ function vNueva(){
    '<div><label>Stop Loss</label><input type="number" step="0.01" id="fSL" value="'+v('sl')+'"></div>'+
    '<div><label>Take Profit</label><input type="number" step="0.01" id="fTP" value="'+v('tp')+'"></div>'+
    '<div><label>Precio de salida</label><input type="number" step="0.01" id="fSal" value="'+v('sal')+'"></div>'+
-   '<div><label>Resultado $ (vacío = se calcula)</label><input type="number" step="0.01" id="fPL" value="'+v('pl')+'"></div>'+
+   '<div><label>Resultado $ (vacío = se calcula)</label><input type="number" step="0.01" id="fPL" value="'+(o&&o.auto?'':v('pl'))+'"></div>'+
    '<div><label>Estrategia / setup</label><input id="fSet" list="sets" value="'+v('setup')+'" placeholder="Ej: FVG 1H mitigado"><datalist id="sets">'+setups().map(function(s){return '<option value="'+esc(s)+'">'}).join('')+'</datalist></div>'+
    '<div><label>Emoción</label><select id="fEmo">'+['','Tranquilo','Confiado','Dudoso','Ansioso','Con miedo','Euforia','Venganza / revenge','Aburrido'].map(function(e){return '<option'+(o&&o.emo===e?' selected':'')+'>'+e+'</option>'}).join('')+'</select></div>'+
    '<div><label>¿Seguí mi plan?</label><select id="fPlan"><option value="">-</option><option'+(o&&o.plan==='Sí'?' selected':'')+'>Sí</option><option'+(o&&o.plan==='No'?' selected':'')+'>No</option></select></div>'+
@@ -303,11 +303,13 @@ function guardarOp(o){
   if(!lotes||lotes<=0){$('fErr').textContent='Pon los lotes';return}
   var r={id:o?o.id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),fecha:f,hora:$('fHora').value,sim:$('fSim').value.trim()||D.cfg.simbolo,dir:dir,lotes:lotes,
     ent:ent,sl:num('fSL'),tp:num('fTP'),sal:sal,setup:$('fSet').value.trim(),emo:$('fEmo').value,plan:$('fPlan').value,notas:$('fNotas').value.trim()};
+  var auto=false;
   if(pl==null){
+    auto=true;
     if(ent==null||sal==null){$('fErr').textContent='Pon entrada y salida, o escribe el resultado en $';return}
     pl=Math.round(calcPL(r)*100)/100;
   }
-  r.pl=pl;r.imgs=pend.map(function(p){return p.id});
+  r.pl=pl;r.auto=auto;r.imgs=pend.map(function(p){return p.id});
   var nuevos=pend.filter(function(p){return !p.old}),borrar=pendDel.slice();
   Promise.all(nuevos.map(function(p){return imgPut(p.id,p.data)})).then(function(){
     borrar.forEach(imgDel);
@@ -328,14 +330,15 @@ function vHistorial(){
    '<select id="qR"><option value="">Todas</option><option value="G"'+(fil.res==='G'?' selected':'')+'>Ganadas</option><option value="P"'+(fil.res==='P'?' selected':'')+'>Perdidas</option></select>'+
    '<select id="qD"><option value="">Compra y venta</option><option value="BUY"'+(fil.dir==='BUY'?' selected':'')+'>Solo compras</option><option value="SELL"'+(fil.dir==='SELL'?' selected':'')+'>Solo ventas</option></select></div>';
   if(!ops.length)h+='<div class="empty">No hay operaciones para mostrar.</div>';
-  else{h+='<div class="tw"><table><thead><tr><th>Fecha</th><th>Símbolo</th><th>Tipo</th><th>Lotes</th><th>Entrada</th><th>Salida</th><th>Pips</th><th>Resultado</th><th>Setup</th></tr></thead><tbody>';
+  else{h+='<div class="tw"><table><thead><tr><th>Fecha</th><th>Símbolo</th><th>Tipo</th><th>Lotes</th><th>Entrada</th><th>Salida</th><th>Pips</th><th>Resultado</th><th>Setup</th><th></th></tr></thead><tbody>';
     ops.forEach(function(o){var pp=(o.ent!=null&&o.sal!=null)?pips(o).toFixed(1):'-';
-      h+='<tr class="row" data-id="'+o.id+'"><td>'+o.fecha+' <span class="mut">'+esc(o.hora||'')+'</span></td><td>'+esc(o.sim)+(o.imgs&&o.imgs.length?' 📷':'')+'</td><td><span class="tag '+(o.dir==='BUY'?'buy':'sell')+'">'+(o.dir==='BUY'?'COMPRA':'VENTA')+'</span></td><td>'+o.lotes+'</td><td>'+(o.ent==null?'-':o.ent)+'</td><td>'+(o.sal==null?'-':o.sal)+'</td><td>'+pp+'</td><td class="'+cls(pnl(o))+'"><b>'+fmt(pnl(o))+'</b></td><td>'+esc(o.setup)+'</td></tr>'});
+      h+='<tr class="row" data-id="'+o.id+'"><td>'+o.fecha+' <span class="mut">'+esc(o.hora||'')+'</span></td><td>'+esc(o.sim)+(o.imgs&&o.imgs.length?' 📷':'')+'</td><td><span class="tag '+(o.dir==='BUY'?'buy':'sell')+'">'+(o.dir==='BUY'?'COMPRA':'VENTA')+'</span></td><td>'+o.lotes+'</td><td>'+(o.ent==null?'-':o.ent)+'</td><td>'+(o.sal==null?'-':o.sal)+'</td><td>'+pp+'</td><td class="'+cls(pnl(o))+'"><b>'+fmt(pnl(o))+'</b></td><td>'+esc(o.setup)+'</td><td><button class="btn sec sm" data-ed="'+o.id+'">✏️ Editar</button></td></tr>'});
     h+='</tbody></table></div>'}
   h+='</div>';$('v-historial').innerHTML=h;
   $('qT').oninput=function(){fil.t=this.value;var p=this.selectionStart;vHistorial();var e=$('qT');e.focus();e.setSelectionRange(p,p)};
   $('qR').onchange=function(){fil.res=this.value;vHistorial()};$('qD').onchange=function(){fil.dir=this.value;vHistorial()};
   Array.prototype.forEach.call(document.querySelectorAll('#v-historial tr.row'),function(tr){tr.onclick=function(){detalle(tr.getAttribute('data-id'))}});
+  Array.prototype.forEach.call(document.querySelectorAll('#v-historial [data-ed]'),function(b){b.onclick=function(e){e.stopPropagation();editId=b.getAttribute('data-ed');tab='nueva';render();window.scrollTo(0,0)}});
 }
 function detalle(id){
   var o=D.ops.filter(function(x){return x.id===id})[0];if(!o)return;
@@ -367,13 +370,14 @@ function vCalendario(){
   h+='</div></div>';
   if(calSel){var os2=sorted().filter(function(o){return o.fecha===calSel}),nota=D.notas[calSel]||'';
     h+='<div class="card" style="margin-top:14px"><h3 style="margin-bottom:8px">'+calSel+'</h3>';
-    if(os2.length){h+=os2.map(function(o){return '<div class="row" data-id="'+o.id+'" style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer"><span><span class="tag '+(o.dir==='BUY'?'buy':'sell')+'">'+(o.dir==='BUY'?'COMPRA':'VENTA')+'</span> '+esc(o.sim)+' '+esc(o.setup)+'</span><b class="'+cls(pnl(o))+'">'+fmt(pnl(o))+'</b></div>'}).join('')}
+    if(os2.length){h+=os2.map(function(o){return '<div class="row" data-id="'+o.id+'" style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer"><span><span class="tag '+(o.dir==='BUY'?'buy':'sell')+'">'+(o.dir==='BUY'?'COMPRA':'VENTA')+'</span> '+esc(o.sim)+' '+esc(o.setup)+'</span><span><b class="'+cls(pnl(o))+'">'+fmt(pnl(o))+'</b> <button class="btn sec sm" data-ed="'+o.id+'">✏️ Editar</button></span></div>'}).join('')}
     else h+='<p class="mut" style="margin:0 0 8px">Sin operaciones este día.</p>';
     h+='<div style="margin-top:10px"><label>Nota del día (cómo me sentí, noticias, lecciones)</label><textarea id="cNota">'+esc(nota)+'</textarea></div><button class="btn sm" id="cGuardar" style="margin-top:8px">Guardar nota</button></div>'}
   $('v-calendario').innerHTML=h;
   $('cPrev').onclick=function(){calMes=new Date(y,m-1,1);vCalendario()};$('cNext').onclick=function(){calMes=new Date(y,m+1,1);vCalendario()};
   Array.prototype.forEach.call(document.querySelectorAll('.cal .d[data-f]'),function(el){el.onclick=function(){calSel=el.getAttribute('data-f');vCalendario()}});
   Array.prototype.forEach.call(document.querySelectorAll('#v-calendario .row'),function(el){el.onclick=function(){detalle(el.getAttribute('data-id'))}});
+  Array.prototype.forEach.call(document.querySelectorAll('#v-calendario [data-ed]'),function(b){b.onclick=function(e){e.stopPropagation();editId=b.getAttribute('data-ed');tab='nueva';render();window.scrollTo(0,0)}});
   if(calSel)$('cGuardar').onclick=function(){var v=$('cNota').value.trim();if(v)D.notas[calSel]=v;else delete D.notas[calSel];guardar();toast('Nota guardada')};
 }
 
