@@ -93,11 +93,17 @@ svg text{fill:var(--mut);font-size:11px}
 <div id="login">
   <div class="card">
     <h1>Journal de <span>Trading</span></h1>
-    <p class="mut" style="margin:0;text-align:center">Acceso para invitados. Tus operaciones se guardan solo en este dispositivo.</p>
-    <div><label>Tu nombre</label><input id="lNombre" maxlength="30" placeholder="Ej: Carlos" autocomplete="off"></div>
-    <div><label>Clave de acceso</label><input id="lClave" type="password" placeholder="Clave que te dieron" autocomplete="off"></div>
+    <div class="seg" id="lTabs"><button type="button" class="on buy" id="lTIn">Entrar</button><button type="button" id="lTNew">Crear cuenta</button></div>
+    <p class="mut" id="lInfo" style="margin:0;text-align:center;font-size:13px">Tus operaciones se guardan solo en este dispositivo.</p>
+    <div><label>Usuario</label><input id="lUser" maxlength="20" placeholder="Ej: carlos_gold" autocomplete="username" autocapitalize="none"></div>
+    <div><label>Contraseña</label><input id="lPass" type="password" placeholder="Tu contraseña" autocomplete="current-password"></div>
+    <div id="lNewBox" class="hide" style="display:grid;gap:12px">
+      <div><label>Repite la contraseña</label><input id="lPass2" type="password" placeholder="Repite la contraseña" autocomplete="new-password"></div>
+      <div><label>Clave de acceso (te la da el administrador)</label><input id="lClave" type="password" placeholder="Clave de invitados" autocomplete="off"></div>
+    </div>
     <div class="err" id="lErr"></div>
     <button class="btn" id="lBtn">Entrar</button>
+    <a href="#" id="lOlv" class="mut" style="text-align:center;font-size:13px">Olvidé mi contraseña</a>
   </div>
 </div>
 
@@ -110,6 +116,7 @@ svg text{fill:var(--mut);font-size:11px}
       <div class="tab" data-t="historial">Historial</div>
       <div class="tab" data-t="calendario">Calendario</div>
       <div class="tab" data-t="ajustes">Ajustes</div>
+      <div class="tab" id="tSalir">Salir</div>
     </div>
   </header>
 
@@ -168,15 +175,49 @@ function fmt(n,d){if(n==null||isNaN(n))return '-';return (n<0?'-':'')+'$'+Math.a
 function cls(n){return n>0?'up':n<0?'dn':''}
 function hoyStr(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 
-// ====== login ======
-try{var u=sessionStorage.getItem('journal-sesion');if(u){var o=JSON.parse(u);if(o&&o.h===CLAVE_HASH&&o.n){entrar(o.n)}}}catch(e){}
-$('lBtn').onclick=login;$('lClave').onkeydown=function(e){if(e.key==='Enter')login()};
+// ====== cuentas (usuario + contraseña, guardadas en este dispositivo) ======
+var modo='in';
+function cuentas(){try{return JSON.parse(localStorage.getItem('journal-cuentas-v1')||'{}')}catch(e){return {}}}
+function guardaCuentas(c){localStorage.setItem('journal-cuentas-v1',JSON.stringify(c))}
+function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2)}).join('')}
+function hashPass(p,salt){
+  try{var enc=new TextEncoder();return crypto.subtle.importKey('raw',enc.encode(p),'PBKDF2',false,['deriveBits']).then(function(k){
+    return crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:100000,hash:'SHA-256'},k,256)}).then(hex)}
+  catch(e){return Promise.resolve('x'+cyrb53(salt+p)+cyrb53(p+salt))}
+}
+function nuevaSal(){try{var a=new Uint8Array(16);crypto.getRandomValues(a);return hex(a)}catch(e){return String(Math.random()).slice(2)+Date.now()}}
+function setModo(m){modo=m;$('lTIn').className=m==='in'?'on buy':'';$('lTNew').className=m==='new'?'on buy':'';
+  $('lNewBox').classList.toggle('hide',m!=='new');$('lNewBox').style.display=m==='new'?'grid':'';$('lBtn').textContent=m==='in'?'Entrar':'Crear mi cuenta';
+  $('lOlv').classList.toggle('hide',m!=='in');$('lErr').textContent='';$('lPass').autocomplete=m==='in'?'current-password':'new-password'}
+$('lTIn').onclick=function(){setModo('in')};$('lTNew').onclick=function(){setModo('new')};
+Array.prototype.forEach.call(['lUser','lPass','lPass2','lClave'],function(id){$(id).onkeydown=function(e){if(e.key==='Enter')login()}});
+$('lBtn').onclick=login;
+$('lOlv').onclick=function(e){e.preventDefault();var u=$('lUser').value.trim().toLowerCase(),c=cuentas();
+  if(!u||!c[u]){$('lErr').textContent='Escribe tu usuario arriba y vuelve a tocar "Olvidé mi contraseña"';return}
+  var k=prompt('Para restablecer necesitas la clave de acceso de invitados.\nOJO: se borrarán la cuenta '+c[u].n+' y TODAS sus operaciones de este dispositivo.\n\nClave de acceso:');
+  if(k==null)return;if(cyrb53(k.trim())!==CLAVE_HASH){$('lErr').textContent='Clave de acceso incorrecta';return}
+  delete c[u];guardaCuentas(c);try{localStorage.removeItem(PREF+u)}catch(e2){}
+  idb().then(function(){return idbTx('readonly',function(st){return st.getAll()})}).then(function(a){return Promise.all((a||[]).filter(function(x){return x.u===u}).map(function(x){return idbTx('readwrite',function(st){st.delete(x.id)})}))}).catch(function(){}).then(function(){
+    setModo('new');$('lUser').value=u;$('lErr').textContent='Cuenta borrada. Crea una nueva con el mismo usuario.'})};
+try{var ss=sessionStorage.getItem('journal-sesion');if(ss){var o=JSON.parse(ss);var cc=cuentas();if(o&&o.n&&cc[o.n.toLowerCase()])entrar(cc[o.n.toLowerCase()].n)}}catch(e){}
 function login(){
-  var n=$('lNombre').value.trim(),c=$('lClave').value.trim();
-  if(!n){$('lErr').textContent='Escribe tu nombre';return}
-  if(cyrb53(c)!==CLAVE_HASH){$('lErr').textContent='Clave incorrecta';return}
-  try{sessionStorage.setItem('journal-sesion',JSON.stringify({n:n,h:CLAVE_HASH}))}catch(e){}
-  entrar(n);
+  var n=$('lUser').value.trim(),p=$('lPass').value,E=$('lErr'),c=cuentas(),k=n.toLowerCase();E.textContent='';
+  if(!n){E.textContent='Escribe tu usuario';return}
+  if(!p){E.textContent='Escribe tu contraseña';return}
+  if(modo==='in'){
+    if(!c[k]){E.textContent='Ese usuario no existe en este dispositivo. Toca "Crear cuenta".';return}
+    hashPass(p,c[k].s).then(function(h){if(h!==c[k].h){E.textContent='Usuario o contraseña incorrectos';return}
+      try{sessionStorage.setItem('journal-sesion',JSON.stringify({n:c[k].n}))}catch(e){}entrar(c[k].n)});
+    return}
+  if(!/^[A-Za-z0-9._-]{3,20}$/.test(n)){E.textContent='El usuario: 3 a 20 letras, números, punto, guion o guion bajo';return}
+  if(c[k]){E.textContent='Ese usuario ya existe. Elige otro o entra.';return}
+  if(p.length<6){E.textContent='La contraseña debe tener al menos 6 caracteres';return}
+  if(p!==$('lPass2').value){E.textContent='Las contraseñas no coinciden';return}
+  if(cyrb53($('lClave').value.trim())!==CLAVE_HASH){E.textContent='Clave de acceso incorrecta';return}
+  var sal=nuevaSal();
+  hashPass(p,sal).then(function(h){var cs=cuentas();cs[k]={n:n,s:sal,h:h,t:Date.now()};
+    try{guardaCuentas(cs)}catch(e){E.textContent='No se pudo guardar la cuenta (almacenamiento bloqueado)';return}
+    try{sessionStorage.setItem('journal-sesion',JSON.stringify({n:n}))}catch(e){}entrar(n)});
 }
 function entrar(n){user=n;cargar();$('login').classList.add('hide');$('app').classList.remove('hide');$('hola').textContent='· '+user;render()}
 function salir(){try{sessionStorage.removeItem('journal-sesion')}catch(e){}location.hash='';location.reload()}
@@ -196,7 +237,7 @@ function stats(ops){
 function racha(ops){var m=0,c=0,mp=0,cp=0;ops.forEach(function(o){if(pnl(o)>0){c++;cp=0;if(c>m)m=c}else if(pnl(o)<0){cp++;c=0;if(cp>mp)mp=cp}});return {g:m,p:mp}}
 
 // ====== navegacion ======
-$('tabs').onclick=function(e){var t=e.target.getAttribute('data-t');if(t){if(tab==='nueva'&&t!=='nueva'){editId=null}tab=t;if(t==='nueva'&&!editId){dir='BUY'}render()}};
+$('tabs').onclick=function(e){if(e.target.id==='tSalir'){salir();return}var t=e.target.getAttribute('data-t');if(t){if(tab==='nueva'&&t!=='nueva'){editId=null}tab=t;if(t==='nueva'&&!editId){dir='BUY'}render()}};
 function pintaCuenta(){
   var c=D.cfg.cuenta;if(!CT[c])c='fondeo';
   var b=$('cbar');b.className='cbar '+c;
@@ -398,7 +439,12 @@ function vAjustes(){
    '<div class="card"><h3 style="margin-bottom:10px">Tus datos</h3><p class="mut" style="margin-top:0">Todo se guarda solo en este navegador. Descarga una copia de vez en cuando; así también puedes pasar tu journal a otro dispositivo.</p>'+
    '<div style="display:grid;gap:8px"><button class="btn sec" id="aExp">Descargar copia (JSON)</button><button class="btn sec" id="aCsv">Descargar tabla (CSV / Excel)</button>'+
    '<button class="btn sec" id="aImp">Importar copia (JSON)</button><input type="file" id="aFile" accept=".json" class="hide">'+
-   '<button class="btn dng" id="aBorrar">Borrar todas mis operaciones</button><button class="btn sec" id="aSalir">Cerrar sesión</button></div></div></div>';
+   '<button class="btn dng" id="aBorrar">Borrar todas mis operaciones</button><button class="btn sec" id="aSalir">Cerrar sesión</button></div></div></div>'+
+   '<div class="card" style="margin-top:14px;max-width:420px"><h3 style="margin-bottom:10px">Cambiar contraseña</h3><div style="display:grid;gap:10px"><div><label>Contraseña actual</label><input type="password" id="pA" autocomplete="current-password"></div><div><label>Nueva contraseña (mín. 6)</label><input type="password" id="pN" autocomplete="new-password"></div><div class="err" id="pE"></div><button class="btn" id="pG">Cambiar contraseña</button></div></div>';
+  $('pG').onclick=function(){var c=cuentas(),k=user.toLowerCase(),a=$('pA').value,nw=$('pN').value;
+    if(!c[k]){$('pE').textContent='Cuenta no encontrada';return}if(nw.length<6){$('pE').textContent='La nueva debe tener al menos 6 caracteres';return}
+    hashPass(a,c[k].s).then(function(h){if(h!==c[k].h){$('pE').textContent='La contraseña actual no es correcta';return}
+      var sal=nuevaSal();return hashPass(nw,sal).then(function(h2){c[k].s=sal;c[k].h=h2;guardaCuentas(c);$('pA').value='';$('pN').value='';$('pE').textContent='';toast('Contraseña cambiada')})})};
   $('aGuardar').onclick=function(){D.cfg.cuenta=$('aCta').value;D.cfg.cuentaNom=$('aCtaNom').value.trim();pintaCuenta();D.cfg.capital=parseFloat($('aCap').value)||0;D.cfg.simbolo=$('aSim').value.trim()||'XAUUSD';D.cfg.contrato=parseFloat($('aCon').value)||100;D.cfg.pip=parseFloat($('aPip').value)||0.1;D.cfg.imgMax=parseInt($('aImgMax').value,10);D.cfg.imgQ=parseFloat($('aImgQ').value);guardar();toast('Ajustes guardados')};
   imgAll().then(function(a){var b=a.reduce(function(t,x){return t+x.data.length},0);if($('aUso'))$('aUso').textContent=a.length+' capturas guardadas · '+(b*0.75/1048576).toFixed(1)+' MB en este dispositivo'}).catch(function(){if($('aUso'))$('aUso').textContent='Las capturas no están disponibles en este navegador (modo privado o bloqueado).'});
   $('aExp').onclick=function(){imgAll().catch(function(){return []}).then(function(a){var x=JSON.parse(JSON.stringify(D));x.imgs={};a.forEach(function(i){x.imgs[i.id]=i.data});bajar('journal-'+user+'-'+hoyStr()+'.json',JSON.stringify(x),'application/json')})};
