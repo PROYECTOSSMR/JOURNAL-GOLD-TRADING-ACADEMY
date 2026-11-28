@@ -112,7 +112,7 @@ svg text{fill:var(--mut);font-size:11px}
   <div class="card" id="admA" style="max-width:420px;display:grid;gap:10px"><label>Clave maestra</label><input id="admK" type="password" autocomplete="off"><div class="err" id="admE"></div><button class="btn" id="admB">Entrar</button></div>
   <div id="admB2" class="hide">
     <div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:6px">1. Escribe los usuarios a invitar</h3>
-      <p class="mut" style="margin:0 0 8px;font-size:13px">Uno por línea (3 a 20 letras, números, punto, guion o guion bajo). Se genera un código personal para cada uno.</p>
+      <p class="mut" style="margin:0 0 8px;font-size:13px">Uno por línea (3 a 20 caracteres: letras, números, espacio, punto, guion o guion bajo). Se genera un código personal para cada uno.</p>
       <textarea id="admN" placeholder="carlos&#10;ana_trader&#10;luis"></textarea><div style="margin-top:8px"><button class="btn" id="admG">Generar códigos</button></div></div>
     <div id="admR" class="hide">
       <div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:6px">2. Mándale a cada persona su usuario y código</h3><p class="mut" style="margin:0 0 8px;font-size:13px">Guarda esta lista: los códigos no se pueden volver a ver después.</p><div class="tw" id="admT"></div><textarea id="admM" readonly style="margin-top:8px;min-height:120px"></textarea><button class="btn sec sm" id="admC1" style="margin-top:6px">Copiar mensajes</button></div>
@@ -218,7 +218,7 @@ if(location.hash==='#admin'){
   $('admB').onclick=admIn;$('admK').onkeydown=function(e){if(e.key==='Enter')admIn()};
   $('admG').onclick=function(){
     var nombres=$('admN').value.split(/\n/).map(function(x){return x.trim()}).filter(Boolean),ok=[],mal=[];
-    nombres.forEach(function(n){if(/^[A-Za-z0-9._-]{3,20}$/.test(n)&&ok.map(function(x){return x.toLowerCase()}).indexOf(n.toLowerCase())<0)ok.push(n);else mal.push(n)});
+    nombres.forEach(function(n){if(/^[A-Za-zÁÉÍÓÚáéíóúÑñÜü0-9._ -]{3,20}$/.test(n)&&ok.map(function(x){return x.toLowerCase()}).indexOf(n.toLowerCase())<0)ok.push(n);else mal.push(n)});
     if(mal.length)alert('Estos usuarios no son válidos o están repetidos y se omiten:\n'+mal.join('\n'));
     if(!ok.length)return;
     var AL='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',gen=function(){var a=new Uint8Array(8),c='';crypto.getRandomValues(a);for(var i=0;i<8;i++){c+=AL[a[i]%AL.length];if(i===3)c+='-'}return c};
@@ -270,7 +270,7 @@ function login(){
     hashPass(p,c[k].s).then(function(h){if(h!==c[k].h){E.textContent='Usuario o contraseña incorrectos';return}
       try{sessionStorage.setItem('journal-sesion',JSON.stringify({n:c[k].n}))}catch(e){}entrar(c[k].n)});
     return}
-  if(!/^[A-Za-z0-9._-]{3,20}$/.test(n)){E.textContent='El usuario: 3 a 20 letras, números, punto, guion o guion bajo';return}
+  if(!/^[A-Za-zÁÉÍÓÚáéíóúÑñÜü0-9._ -]{3,20}$/.test(n)){E.textContent='El usuario: 3 a 20 caracteres (letras, números, espacio, punto, guion o guion bajo)';return}
   if(c[k]){E.textContent='Ese usuario ya existe. Elige otro o entra.';return}
   if(p.length<6){E.textContent='La contraseña debe tener al menos 6 caracteres';return}
   if(p!==$('lPass2').value){E.textContent='Las contraseñas no coinciden';return}
