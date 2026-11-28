@@ -99,11 +99,26 @@ svg text{fill:var(--mut);font-size:11px}
     <div><label>Contraseña</label><input id="lPass" type="password" placeholder="Tu contraseña" autocomplete="current-password"></div>
     <div id="lNewBox" class="hide" style="display:grid;gap:12px">
       <div><label>Repite la contraseña</label><input id="lPass2" type="password" placeholder="Repite la contraseña" autocomplete="new-password"></div>
-      <div><label>Clave de acceso (te la da el administrador)</label><input id="lClave" type="password" placeholder="Clave de invitados" autocomplete="off"></div>
+      <div><label id="lLbl">Clave de acceso (te la da el administrador)</label><input id="lClave" type="password" placeholder="Clave de invitados" autocomplete="off"></div>
     </div>
     <div class="err" id="lErr"></div>
     <button class="btn" id="lBtn">Entrar</button>
     <a href="#" id="lOlv" class="mut" style="text-align:center;font-size:13px">Olvidé mi contraseña</a>
+  </div>
+</div>
+
+<div id="adm" class="wrap hide">
+  <header><h1>Panel del <span>administrador</span></h1><a href="#" id="admSalir" class="mut">Volver</a></header>
+  <div class="card" id="admA" style="max-width:420px;display:grid;gap:10px"><label>Clave maestra</label><input id="admK" type="password" autocomplete="off"><div class="err" id="admE"></div><button class="btn" id="admB">Entrar</button></div>
+  <div id="admB2" class="hide">
+    <div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:6px">1. Escribe los usuarios a invitar</h3>
+      <p class="mut" style="margin:0 0 8px;font-size:13px">Uno por línea (3 a 20 letras, números, punto, guion o guion bajo). Se genera un código personal para cada uno.</p>
+      <textarea id="admN" placeholder="carlos&#10;ana_trader&#10;luis"></textarea><div style="margin-top:8px"><button class="btn" id="admG">Generar códigos</button></div></div>
+    <div id="admR" class="hide">
+      <div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:6px">2. Mándale a cada persona su usuario y código</h3><p class="mut" style="margin:0 0 8px;font-size:13px">Guarda esta lista: los códigos no se pueden volver a ver después.</p><div class="tw" id="admT"></div><textarea id="admM" readonly style="margin-top:8px;min-height:120px"></textarea><button class="btn sec sm" id="admC1" style="margin-top:6px">Copiar mensajes</button></div>
+      <div class="card"><h3 style="margin-bottom:6px">3. Pega estas líneas en el archivo</h3><p class="mut" style="margin:0 0 8px;font-size:13px">Dentro de <b>INVITADOS = { ... }</b>, junto a las que ya tenías. Luego sube el archivo a GitHub. Para quitar a alguien, borra su línea.</p><textarea id="admL" readonly style="min-height:110px;font-family:monospace;font-size:12px"></textarea><button class="btn sec sm" id="admC2" style="margin-top:6px">Copiar líneas</button></div>
+    </div>
+    <div class="card" style="margin-top:14px"><h3 style="margin-bottom:6px">Invitados actuales</h3><div id="admX" class="mut"></div></div>
   </div>
 </div>
 
@@ -135,7 +150,16 @@ svg text{fill:var(--mut);font-size:11px}
 'use strict';
 // ====== CONFIGURACION: la clave de acceso se guarda como huella (hash), no en texto ======
 // Clave por defecto: oro2026   ->  para cambiarla abre  index.html#generar  y pega la nueva huella aqui
-var CLAVE_HASH = 'GENERAR_HASH';
+var CLAVE_HASH = 'GENERAR_HASH';   // clave MAESTRA del administrador (abre #admin)
+
+// ====== LISTA DE INVITADOS AUTORIZADOS ======
+// Mientras esta lista este vacia, cualquiera con la clave maestra puede crear cuenta.
+// Cuando tenga usuarios, SOLO ellos pueden crear cuenta y entrar, cada uno con su propio codigo.
+// Para agregar: abre  index.html#admin , genera los codigos y pega las lineas aqui.
+// Para quitar el acceso a alguien: borra su linea y vuelve a subir el archivo.
+var INVITADOS = {
+  // 'usuario': 'huella',
+};
 
 function cyrb53(s){var h1=0xdeadbeef,h2=0x41c6ce57;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}
  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
@@ -149,6 +173,15 @@ if(location.hash==='#generar'){
   if(k){prompt('Copia esta huella y reemplaza CLAVE_HASH en el archivo:',cyrb53(k.trim()))}
 }
 if(CLAVE_HASH==='GENERAR_HASH')CLAVE_HASH=cyrb53('oro2026');
+function modoLista(){return Object.keys(INVITADOS).length>0}
+function normCod(c){return String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}
+function huellaCod(u,c){var t='journal|'+u.toLowerCase()+'|'+normCod(c);
+  try{return crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)).then(hex)}catch(e){return Promise.resolve('x'+cyrb53(t)+cyrb53(t+'#'))}}
+function validaCodigo(u,c){
+  if(!modoLista())return Promise.resolve(cyrb53(String(c).trim())===CLAVE_HASH);
+  var h=INVITADOS[u.toLowerCase()];if(!h)return Promise.resolve(false);
+  return huellaCod(u,c).then(function(x){return x===h})}
+function autorizado(u){return !modoLista()||!!INVITADOS[u.toLowerCase()]}
 
 // ====== estado ======
 var PREF='journal-trading-v1:';
@@ -175,8 +208,34 @@ function fmt(n,d){if(n==null||isNaN(n))return '-';return (n<0?'-':'')+'$'+Math.a
 function cls(n){return n>0?'up':n<0?'dn':''}
 function hoyStr(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 
+// ====== panel de administrador ======
+if(location.hash==='#admin'){
+  $('login').classList.add('hide');$('adm').classList.remove('hide');
+  $('admSalir').onclick=function(e){e.preventDefault();location.hash='';location.reload()};
+  var admIn=function(){if(cyrb53($('admK').value.trim())!==CLAVE_HASH){$('admE').textContent='Clave maestra incorrecta';return}
+    $('admA').classList.add('hide');$('admB2').classList.remove('hide');
+    var ks=Object.keys(INVITADOS);$('admX').textContent=ks.length?ks.join(', ')+' ('+ks.length+')':'Todavía no hay invitados en la lista: por ahora cualquiera con la clave maestra puede crear cuenta.'};
+  $('admB').onclick=admIn;$('admK').onkeydown=function(e){if(e.key==='Enter')admIn()};
+  $('admG').onclick=function(){
+    var nombres=$('admN').value.split(/\n/).map(function(x){return x.trim()}).filter(Boolean),ok=[],mal=[];
+    nombres.forEach(function(n){if(/^[A-Za-z0-9._-]{3,20}$/.test(n)&&ok.map(function(x){return x.toLowerCase()}).indexOf(n.toLowerCase())<0)ok.push(n);else mal.push(n)});
+    if(mal.length)alert('Estos usuarios no son válidos o están repetidos y se omiten:\n'+mal.join('\n'));
+    if(!ok.length)return;
+    var AL='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',gen=function(){var a=new Uint8Array(8),c='';crypto.getRandomValues(a);for(var i=0;i<8;i++){c+=AL[a[i]%AL.length];if(i===3)c+='-'}return c};
+    var items=ok.map(function(n){return {n:n,c:gen()}});
+    Promise.all(items.map(function(it){return huellaCod(it.n,it.c).then(function(h){it.h=h})})).then(function(){
+      var url=location.origin+location.pathname;
+      $('admT').innerHTML='<table><thead><tr><th>Usuario</th><th>Código</th></tr></thead><tbody>'+items.map(function(i){return '<tr><td>'+esc(i.n)+'</td><td><b style="color:var(--gold)">'+i.c+'</b></td></tr>'}).join('')+'</tbody></table>';
+      $('admM').value=items.map(function(i){return 'Tu acceso al Journal de Trading:\n'+url+'\nUsuario: '+i.n+'\nCódigo personal: '+i.c+'\n(Entra a "Crear cuenta", pon ese usuario y código, y elige tu contraseña.)'}).join('\n\n---\n\n');
+      $('admL').value=items.map(function(i){return "  '"+i.n.toLowerCase()+"': '"+i.h+"',"}).join('\n');
+      $('admR').classList.remove('hide')})};
+  var cp=function(id){return function(){var t=$(id);t.select();try{document.execCommand('copy');toast('Copiado')}catch(e){}}};
+  $('admC1').onclick=cp('admM');$('admC2').onclick=cp('admL');
+}
+
 // ====== cuentas (usuario + contraseña, guardadas en este dispositivo) ======
 var modo='in';
+if(modoLista()){$('lLbl').textContent='Tu código personal (te lo da el administrador)';$('lClave').placeholder='Ej: K7QM-4XP2'}
 function cuentas(){try{return JSON.parse(localStorage.getItem('journal-cuentas-v1')||'{}')}catch(e){return {}}}
 function guardaCuentas(c){localStorage.setItem('journal-cuentas-v1',JSON.stringify(c))}
 function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2)}).join('')}
@@ -194,17 +253,19 @@ Array.prototype.forEach.call(['lUser','lPass','lPass2','lClave'],function(id){$(
 $('lBtn').onclick=login;
 $('lOlv').onclick=function(e){e.preventDefault();var u=$('lUser').value.trim().toLowerCase(),c=cuentas();
   if(!u||!c[u]){$('lErr').textContent='Escribe tu usuario arriba y vuelve a tocar "Olvidé mi contraseña"';return}
-  var k=prompt('Para restablecer necesitas la clave de acceso de invitados.\nOJO: se borrarán la cuenta '+c[u].n+' y TODAS sus operaciones de este dispositivo.\n\nClave de acceso:');
-  if(k==null)return;if(cyrb53(k.trim())!==CLAVE_HASH){$('lErr').textContent='Clave de acceso incorrecta';return}
+  var k=prompt('Para restablecer necesitas '+(modoLista()?'tu código personal':'la clave de acceso de invitados')+'.\nOJO: se borrarán la cuenta '+c[u].n+' y TODAS sus operaciones de este dispositivo.\n\n'+(modoLista()?'Código personal:':'Clave de acceso:'));
+  if(k==null)return;
+  validaCodigo(u,k).then(function(ok){if(!ok){$('lErr').textContent='Código o clave incorrectos';return}
   delete c[u];guardaCuentas(c);try{localStorage.removeItem(PREF+u)}catch(e2){}
   idb().then(function(){return idbTx('readonly',function(st){return st.getAll()})}).then(function(a){return Promise.all((a||[]).filter(function(x){return x.u===u}).map(function(x){return idbTx('readwrite',function(st){st.delete(x.id)})}))}).catch(function(){}).then(function(){
-    setModo('new');$('lUser').value=u;$('lErr').textContent='Cuenta borrada. Crea una nueva con el mismo usuario.'})};
-try{var ss=sessionStorage.getItem('journal-sesion');if(ss){var o=JSON.parse(ss);var cc=cuentas();if(o&&o.n&&cc[o.n.toLowerCase()])entrar(cc[o.n.toLowerCase()].n)}}catch(e){}
+    setModo('new');$('lUser').value=u;$('lErr').textContent='Cuenta borrada. Crea una nueva con el mismo usuario.'})})};
+try{var ss=location.hash==='#admin'?null:sessionStorage.getItem('journal-sesion');if(ss){var o=JSON.parse(ss);var cc=cuentas();if(o&&o.n&&cc[o.n.toLowerCase()]&&autorizado(o.n))entrar(cc[o.n.toLowerCase()].n)}}catch(e){}
 function login(){
   var n=$('lUser').value.trim(),p=$('lPass').value,E=$('lErr'),c=cuentas(),k=n.toLowerCase();E.textContent='';
   if(!n){E.textContent='Escribe tu usuario';return}
   if(!p){E.textContent='Escribe tu contraseña';return}
   if(modo==='in'){
+    if(!autorizado(k)){E.textContent='Tu acceso no está activo. Pídele al administrador que te autorice.';return}
     if(!c[k]){E.textContent='Ese usuario no existe en este dispositivo. Toca "Crear cuenta".';return}
     hashPass(p,c[k].s).then(function(h){if(h!==c[k].h){E.textContent='Usuario o contraseña incorrectos';return}
       try{sessionStorage.setItem('journal-sesion',JSON.stringify({n:c[k].n}))}catch(e){}entrar(c[k].n)});
@@ -213,11 +274,12 @@ function login(){
   if(c[k]){E.textContent='Ese usuario ya existe. Elige otro o entra.';return}
   if(p.length<6){E.textContent='La contraseña debe tener al menos 6 caracteres';return}
   if(p!==$('lPass2').value){E.textContent='Las contraseñas no coinciden';return}
-  if(cyrb53($('lClave').value.trim())!==CLAVE_HASH){E.textContent='Clave de acceso incorrecta';return}
+  if(!autorizado(k)){E.textContent='Ese usuario no está en la lista de invitados. Escribe exactamente el usuario que te dio el administrador.';return}
+  validaCodigo(k,$('lClave').value).then(function(ok){if(!ok){E.textContent=modoLista()?'Código personal incorrecto':'Clave de acceso incorrecta';return}
   var sal=nuevaSal();
   hashPass(p,sal).then(function(h){var cs=cuentas();cs[k]={n:n,s:sal,h:h,t:Date.now()};
     try{guardaCuentas(cs)}catch(e){E.textContent='No se pudo guardar la cuenta (almacenamiento bloqueado)';return}
-    try{sessionStorage.setItem('journal-sesion',JSON.stringify({n:n}))}catch(e){}entrar(n)});
+    try{sessionStorage.setItem('journal-sesion',JSON.stringify({n:n}))}catch(e){}entrar(n)})});
 }
 function entrar(n){user=n;cargar();$('login').classList.add('hide');$('app').classList.remove('hide');$('hola').textContent='· '+user;render()}
 function salir(){try{sessionStorage.removeItem('journal-sesion')}catch(e){}location.hash='';location.reload()}
