@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Journal de Trading</title>
+<style>
+:root{--bg:#0e1116;--card:#171b22;--card2:#1e232c;--line:#2a313c;--tx:#e8ecf1;--mut:#8b95a5;--gold:#e5b94a;--up:#27c281;--dn:#ef5b5b;--r:14px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{margin:0}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.btn{background:var(--gold);color:#1a1405;border:0;border-radius:10px;padding:10px 16px;font-weight:700;cursor:pointer}
+.btn.sec{background:var(--card2);color:var(--tx);border:1px solid var(--line);font-weight:600}
+.btn.dng{background:#3a1d1f;color:#ff9a9a;border:1px solid #5a2a2d}
+.btn.sm{padding:6px 10px;font-size:13px;border-radius:8px}
+input,select,textarea{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--gold)}
+label{display:block;font-size:12px;color:var(--mut);margin:0 0 4px}
+textarea{min-height:70px;resize:vertical}
+.up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut)}
+/* login */
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px}
+#login .card{width:100%;max-width:380px;display:grid;gap:12px}
+#login h1{font-size:26px;text-align:center}
+#login h1 span{color:var(--gold)}
+.err{color:var(--dn);font-size:13px;min-height:18px}
+/* header */
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+header h1{font-size:20px}header h1 span{color:var(--gold)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 14px;cursor:pointer;color:var(--mut);font-weight:600}
+.tab.on{background:var(--gold);color:#1a1405;border-color:var(--gold)}
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.stat b{display:block;font-size:22px;margin-top:2px}
+.stat small{color:var(--mut);font-size:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}}
+/* form */
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.form .full{grid-column:1/-1}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);cursor:pointer;font-weight:700;color:var(--mut)}
+.seg button.on.buy{background:#123826;border-color:var(--up);color:var(--up)}
+.seg button.on.sell{background:#3a1d1f;border-color:var(--dn);color:var(--dn)}
+/* table */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 8px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mut);font-size:12px;font-weight:600}
+tr.row{cursor:pointer}tr.row:hover{background:var(--card2)}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700}
+.tag.buy{background:#123826;color:var(--up)}.tag.sell{background:#3a1d1f;color:var(--dn)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.filters>*{width:auto;flex:1;min-width:120px}
+/* calendar */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.cal .h{text-align:center;font-size:12px;color:var(--mut)}
+.cal .d{min-height:62px;border-radius:9px;background:var(--card2);padding:5px 6px;font-size:12px;border:1px solid transparent;cursor:pointer}
+.cal .d.e{background:transparent;cursor:default}
+.cal .d.p{background:#10301f;border-color:#1c5a3a}.cal .d.n{background:#341a1c;border-color:#5a2a2d}
+.cal .d b{display:block;font-size:13px;margin-top:4px}
+.cal .d.sel{outline:2px solid var(--gold)}
+.calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+svg text{fill:var(--mut);font-size:11px}
+.empty{text-align:center;color:var(--mut);padding:26px}
+.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal .card{max-width:520px;width:100%;max-height:90vh;overflow:auto}
+.hide{display:none!important}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--gold);color:#1a1405;padding:10px 16px;border-radius:10px;font-weight:700;z-index:99}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="card">
+    <h1>Journal de <span>Trading</span></h1>
+    <p class="mut" style="margin:0;text-align:center">Acceso para invitados. Tus operaciones se guardan solo en este dispositivo.</p>
+    <div><label>Tu nombre</label><input id="lNombre" maxlength="30" placeholder="Ej: Carlos" autocomplete="off"></div>
+    <div><label>Clave de acceso</label><input id="lClave" type="password" placeholder="Clave que te dieron" autocomplete="off"></div>
+    <div class="err" id="lErr"></div>
+    <button class="btn" id="lBtn">Entrar</button>
+  </div>
+</div>
+
+<div id="app" class="wrap hide">
+  <header>
+    <h1>Journal de <span>Trading</span> <span class="mut" style="font-size:13px;font-weight:400" id="hola"></span></h1>
+    <div class="tabs" id="tabs">
+      <div class="tab on" data-t="resumen">Resumen</div>
+      <div class="tab" data-t="nueva">+ Operación</div>
+      <div class="tab" data-t="historial">Historial</div>
+      <div class="tab" data-t="calendario">Calendario</div>
+      <div class="tab" data-t="ajustes">Ajustes</div>
+    </div>
+  </header>
+
+  <section id="v-resumen"></section>
+  <section id="v-nueva" class="hide"></section>
+  <section id="v-historial" class="hide"></section>
+  <section id="v-calendario" class="hide"></section>
+  <section id="v-ajustes" class="hide"></section>
+</div>
+
+<div id="modal" class="modal hide"><div class="card" id="modalBody"></div></div>
+
+<script>
+(function(){
+'use strict';
+// ====== CONFIGURACION: la clave de acceso se guarda como huella (hash), no en texto ======
+// Clave por defecto: oro2026   ->  para cambiarla abre  index.html#generar  y pega la nueva huella aqui
+var CLAVE_HASH = 'GENERAR_HASH';
+
+function cyrb53(s){var h1=0xdeadbeef,h2=0x41c6ce57;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}
+ h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+ return (4294967296*(2097151&h2)+(h1>>>0)).toString(36)}
+var $=function(id){return document.getElementById(id)};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+
+// ===== herramienta para generar huella =====
+if(location.hash==='#generar'){
+  var k=prompt('Escribe la nueva clave de acceso:');
+  if(k){prompt('Copia esta huella y reemplaza CLAVE_HASH en el archivo:',cyrb53(k.trim()))}
+}
+if(CLAVE_HASH==='GENERAR_HASH')CLAVE_HASH=cyrb53('oro2026');
+
+// ====== estado ======
+var PREF='journal-trading-v1:';
+var user=null, D=null, tab='resumen', calMes=new Date(), calSel=null, editId=null, dir='BUY';
+function key(){return PREF+user.toLowerCase()}
+function nuevoD(){return {ops:[],cfg:{capital:1000,contrato:100,pip:0.1,simbolo:'XAUUSD'},notas:{}}}
+function cargar(){try{var r=localStorage.getItem(key());D=r?JSON.parse(r):nuevoD()}catch(e){D=nuevoD()}
+ D.cfg=Object.assign({capital:1000,contrato:100,pip:0.1,simbolo:'XAUUSD'},D.cfg||{});D.ops=D.ops||[];D.notas=D.notas||{}}
+function guardar(){try{localStorage.setItem(key(),JSON.stringify(D))}catch(e){toast('No se pudo guardar (almacenamiento lleno o bloqueado)')}}
+function toast(m){var t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove()},2200)}
+function fmt(n,d){if(n==null||isNaN(n))return '-';return (n<0?'-':'')+'$'+Math.abs(n).toFixed(d==null?2:d)}
+function cls(n){return n>0?'up':n<0?'dn':''}
+function hoyStr(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+
+// ====== login ======
+try{var u=sessionStorage.getItem('journal-sesion');if(u){var o=JSON.parse(u);if(o&&o.h===CLAVE_HASH&&o.n){entrar(o.n)}}}catch(e){}
+$('lBtn').onclick=login;$('lClave').onkeydown=function(e){if(e.key==='Enter')login()};
+function login(){
+  var n=$('lNombre').value.trim(),c=$('lClave').value.trim();
+  if(!n){$('lErr').textContent='Escribe tu nombre';return}
+  if(cyrb53(c)!==CLAVE_HASH){$('lErr').textContent='Clave incorrecta';return}
+  try{sessionStorage.setItem('journal-sesion',JSON.stringify({n:n,h:CLAVE_HASH}))}catch(e){}
+  entrar(n);
+}
+function entrar(n){user=n;cargar();$('login').classList.add('hide');$('app').classList.remove('hide');$('hola').textContent='· '+user;render()}
+function salir(){try{sessionStorage.removeItem('journal-sesion')}catch(e){}location.hash='';location.reload()}
+
+// ====== calculos ======
+function pnl(o){return +o.pl||0}
+function pips(o){var d=(o.dir==='BUY'?o.sal-o.ent:o.ent-o.sal);return d/D.cfg.pip}
+function calcPL(o){var d=(o.dir==='BUY'?o.sal-o.ent:o.ent-o.sal);return d*o.lotes*D.cfg.contrato}
+function sorted(){return D.ops.slice().sort(function(a,b){return (a.fecha+(a.hora||'')).localeCompare(b.fecha+(b.hora||''))})}
+function stats(ops){
+  var n=ops.length,w=ops.filter(function(o){return pnl(o)>0}),l=ops.filter(function(o){return pnl(o)<0});
+  var gw=w.reduce(function(a,o){return a+pnl(o)},0),gl=l.reduce(function(a,o){return a+pnl(o)},0);
+  var tot=gw+gl;
+  return {n:n,tot:tot,wr:n?w.length/n*100:0,pf:gl?gw/Math.abs(gl):(gw?Infinity:0),avgW:w.length?gw/w.length:0,avgL:l.length?gl/l.length:0,
+    best:n?Math.max.apply(null,ops.map(pnl)):0,worst:n?Math.min.apply(null,ops.map(pnl)):0,w:w.length,l:l.length}
+}
+function racha(ops){var m=0,c=0,mp=0,cp=0;ops.forEach(function(o){if(pnl(o)>0){c++;cp=0;if(c>m)m=c}else if(pnl(o)<0){cp++;c=0;if(cp>mp)mp=cp}});return {g:m,p:mp}}
+
+// ====== navegacion ======
+$('tabs').onclick=function(e){var t=e.target.getAttribute('data-t');if(t){tab=t;if(t==='nueva'&&!editId)dir='BUY';render()}};
+function render(){
+  Array.prototype.forEach.call($('tabs').children,function(el){el.classList.toggle('on',el.getAttribute('data-t')===tab)});
+  ['resumen','nueva','historial','calendario','ajustes'].forEach(function(t){$('v-'+t).classList.toggle('hide',t!==tab)});
+  ({resumen:vResumen,nueva:vNueva,historial:vHistorial,calendario:vCalendario,ajustes:vAjustes})[tab]();
+}
+
+// ====== RESUMEN ======
+function vResumen(){
+  var ops=sorted(),s=stats(ops),r=racha(ops),cap=D.cfg.capital+s.tot;
+  var h='<div class="stats">'+
+   st('Balance',fmt(cap),cls(s.tot),'Capital inicial '+fmt(D.cfg.capital,0))+
+   st('Resultado total',fmt(s.tot),cls(s.tot),s.n+' operaciones')+
+   st('% de acierto',s.wr.toFixed(1)+'%','',s.w+' ganadas · '+s.l+' perdidas')+
+   st('Factor de beneficio',s.pf===Infinity?'∞':s.pf.toFixed(2),'','ganancias / pérdidas')+
+   st('Ganancia media',fmt(s.avgW),'up','por operación ganadora')+
+   st('Pérdida media',fmt(s.avgL),'dn','por operación perdedora')+
+   st('Mejor / peor',fmt(s.best,0)+' / '+fmt(s.worst,0),'','una operación')+
+   st('Rachas','+'+r.g+' / -'+r.p,'','ganadoras / perdedoras')+'</div>';
+  h+='<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:8px">Curva de capital</h3>'+curva(ops)+'</div>';
+  var hoy=hoyStr(),ho=ops.filter(function(o){return o.fecha===hoy}),sh=stats(ho);
+  h+='<div class="card"><h3 style="margin-bottom:6px">Hoy ('+hoy+')</h3>'+(ho.length?'<span class="'+cls(sh.tot)+'" style="font-size:20px;font-weight:700">'+fmt(sh.tot)+'</span> <span class="mut">en '+sh.n+' operaciones</span>':'<span class="mut">Aún no has anotado operaciones hoy.</span>')+
+   '<div style="margin-top:10px"><button class="btn" onclick="J.ir(\'nueva\')">+ Anotar operación</button></div></div>';
+  $('v-resumen').innerHTML=h;
+}
+function st(a,b,c,d){return '<div class="stat"><small>'+a+'</small><b class="'+c+'">'+b+'</b><small>'+d+'</small></div>'}
+function curva(ops){
+  if(!ops.length)return '<div class="empty">Anota tu primera operación para ver la curva.</div>';
+  var pts=[D.cfg.capital],a=D.cfg.capital;ops.forEach(function(o){a+=pnl(o);pts.push(a)});
+  var W=700,H=220,p=34,mn=Math.min.apply(null,pts),mx=Math.max.apply(null,pts);if(mx===mn){mx+=1;mn-=1}
+  var x=function(i){return p+i*(W-p-10)/Math.max(1,pts.length-1)},y=function(v){return H-22-(v-mn)/(mx-mn)*(H-40)};
+  var d=pts.map(function(v,i){return (i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)}).join(' ');
+  var c=pts[pts.length-1]>=pts[0]?'#27c281':'#ef5b5b';
+  var y0=y(D.cfg.capital);
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Curva de capital"><line x1="'+p+'" x2="'+(W-10)+'" y1="'+y0+'" y2="'+y0+'" stroke="#2a313c" stroke-dasharray="4 4"/>'+
+   '<path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="2.5"/><circle cx="'+x(pts.length-1)+'" cy="'+y(pts[pts.length-1])+'" r="4" fill="'+c+'"/>'+
+   '<text x="4" y="'+(y(mx)+4)+'">'+Math.round(mx)+'</text><text x="4" y="'+(y(mn)+4)+'">'+Math.round(mn)+'</text></svg>';
+}
+
+// ====== NUEVA / EDITAR ======
+function vNueva(){
+  var o=editId?D.ops.filter(function(x){return x.id===editId})[0]:null;
+  if(o)dir=o.dir;
+  var v=function(k,d){return o&&o[k]!=null?esc(o[k]):(d==null?'':d)};
+  var now=new Date(),hh=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  $('v-nueva').innerHTML='<div class="card"><h3 style="margin-bottom:12px">'+(o?'Editar operación':'Nueva operación')+'</h3><div class="form">'+
+   '<div><label>Fecha</label><input type="date" id="fFecha" value="'+(o?o.fecha:hoyStr())+'"></div>'+
+   '<div><label>Hora</label><input type="time" id="fHora" value="'+(o?o.hora||'':hh)+'"></div>'+
+   '<div><label>Símbolo</label><input id="fSim" value="'+(o?esc(o.sim):esc(D.cfg.simbolo))+'"></div>'+
+   '<div class="full"><label>Dirección</label><div class="seg"><button type="button" class="buy" id="dBuy">COMPRA</button><button type="button" class="sell" id="dSell">VENTA</button></div></div>'+
+   '<div><label>Lotes</label><input type="number" step="0.01" id="fLotes" value="'+v('lotes','0.05')+'"></div>'+
+   '<div><label>Precio de entrada</label><input type="number" step="0.01" id="fEnt" value="'+v('ent')+'"></div>'+
+   '<div><label>Stop Loss</label><input type="number" step="0.01" id="fSL" value="'+v('sl')+'"></div>'+
+   '<div><label>Take Profit</label><input type="number" step="0.01" id="fTP" value="'+v('tp')+'"></div>'+
+   '<div><label>Precio de salida</label><input type="number" step="0.01" id="fSal" value="'+v('sal')+'"></div>'+
+   '<div><label>Resultado $ (vacío = se calcula)</label><input type="number" step="0.01" id="fPL" value="'+v('pl')+'"></div>'+
+   '<div><label>Estrategia / setup</label><input id="fSet" list="sets" value="'+v('setup')+'" placeholder="Ej: FVG 1H mitigado"><datalist id="sets">'+setups().map(function(s){return '<option value="'+esc(s)+'">'}).join('')+'</datalist></div>'+
+   '<div><label>Emoción</label><select id="fEmo">'+['','Tranquilo','Confiado','Dudoso','Ansioso','Con miedo','Euforia','Venganza / revenge','Aburrido'].map(function(e){return '<option'+(o&&o.emo===e?' selected':'')+'>'+e+'</option>'}).join('')+'</select></div>'+
+   '<div><label>¿Seguí mi plan?</label><select id="fPlan"><option value="">-</option><option'+(o&&o.plan==='Sí'?' selected':'')+'>Sí</option><option'+(o&&o.plan==='No'?' selected':'')+'>No</option></select></div>'+
+   '<div class="full"><label>Notas (por qué entré, qué aprendí)</label><textarea id="fNotas">'+v('notas')+'</textarea></div>'+
+   '</div><div class="err" id="fErr"></div><div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn" id="fGuardar">'+(o?'Guardar cambios':'Guardar operación')+'</button>'+
+   (o?'<button class="btn sec" id="fCancel">Cancelar</button><button class="btn dng" id="fDel">Eliminar</button>':'')+'</div></div>';
+  var pd=function(){$('dBuy').classList.toggle('on',dir==='BUY');$('dSell').classList.toggle('on',dir==='SELL')};pd();
+  $('dBuy').onclick=function(){dir='BUY';pd()};$('dSell').onclick=function(){dir='SELL';pd()};
+  $('fGuardar').onclick=function(){guardarOp(o)};
+  if(o){$('fCancel').onclick=function(){editId=null;tab='historial';render()};
+    $('fDel').onclick=function(){if(confirm('¿Eliminar esta operación?')){D.ops=D.ops.filter(function(x){return x.id!==o.id});guardar();editId=null;tab='historial';render();toast('Eliminada')}}}
+}
+function setups(){var s={};D.ops.forEach(function(o){if(o.setup)s[o.setup]=1});return Object.keys(s)}
+function num(id){var v=$(id).value;return v===''?null:parseFloat(v)}
+function guardarOp(o){
+  var f=$('fFecha').value,ent=num('fEnt'),sal=num('fSal'),lotes=num('fLotes'),pl=num('fPL');
+  if(!f){$('fErr').textContent='Falta la fecha';return}
+  if(!lotes||lotes<=0){$('fErr').textContent='Pon los lotes';return}
+  var r={id:o?o.id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),fecha:f,hora:$('fHora').value,sim:$('fSim').value.trim()||D.cfg.simbolo,dir:dir,lotes:lotes,
+    ent:ent,sl:num('fSL'),tp:num('fTP'),sal:sal,setup:$('fSet').value.trim(),emo:$('fEmo').value,plan:$('fPlan').value,notas:$('fNotas').value.trim()};
+  if(pl==null){
+    if(ent==null||sal==null){$('fErr').textContent='Pon entrada y salida, o escribe el resultado en $';return}
+    pl=Math.round(calcPL(r)*100)/100;
+  }
+  r.pl=pl;
+  if(o){D.ops[D.ops.indexOf(o)]=r}else D.ops.push(r);
+  D.cfg.simbolo=r.sim;guardar();editId=null;tab='historial';render();toast('Operación guardada');
+}
+
+// ====== HISTORIAL ======
+var fil={t:'',res:'',dir:''};
+function vHistorial(){
+  var ops=sorted().reverse().filter(function(o){
+    if(fil.res==='G'&&pnl(o)<=0)return false;if(fil.res==='P'&&pnl(o)>=0)return false;
+    if(fil.dir&&o.dir!==fil.dir)return false;
+    if(fil.t){var q=fil.t.toLowerCase();if((o.sim+' '+o.setup+' '+o.notas+' '+o.emo+' '+o.fecha).toLowerCase().indexOf(q)<0)return false}
+    return true});
+  var h='<div class="card"><div class="filters"><input id="qT" placeholder="Buscar (notas, setup, fecha…)" value="'+esc(fil.t)+'">'+
+   '<select id="qR"><option value="">Todas</option><option value="G"'+(fil.res==='G'?' selected':'')+'>Ganadas</option><option value="P"'+(fil.res==='P'?' selected':'')+'>Perdidas</option></select>'+
+   '<select id="qD"><option value="">Compra y venta</option><option value="BUY"'+(fil.dir==='BUY'?' selected':'')+'>Solo compras</option><option value="SELL"'+(fil.dir==='SELL'?' selected':'')+'>Solo ventas</option></select></div>';
+  if(!ops.length)h+='<div class="empty">No hay operaciones para mostrar.</div>';
+  else{h+='<div class="tw"><table><thead><tr><th>Fecha</th><th>Símbolo</th><th>Tipo</th><th>Lotes</th><th>Entrada</th><th>Salida</th><th>Pips</th><th>Resultado</th><th>Setup</th></tr></thead><tbody>';
+    ops.forEach(function(o){var pp=(o.ent!=null&&o.sal!=null)?pips(o).toFixed(1):'-';
+      h+='<tr class="row" data-id="'+o.id+'"><td>'+o.fecha+' <span class="mut">'+esc(o.hora||'')+'</span></td><td>'+esc(o.sim)+'</td><td><span class="tag '+(o.dir==='BUY'?'buy':'sell')+'">'+(o.dir==='BUY'?'COMPRA':'VENTA')+'</span></td><td>'+o.lotes+'</td><td>'+(o.ent==null?'-':o.ent)+'</td><td>'+(o.sal==null?'-':o.sal)+'</td><td>'+pp+'</td><td class="'+cls(pnl(o))+'"><b>'+fmt(pnl(o))+'</b></td><td>'+esc(o.setup)+'</td></tr>'});
+    h+='</tbody></table></div>'}
+  h+='</div>';$('v-historial').innerHTML=h;
+  $('qT').oninput=function(){fil.t=this.value;var p=this.selectionStart;vHistorial();var e=$('qT');e.focus();e.setSelectionRange(p,p)};
+  $('qR').onchange=function(){fil.res=this.value;vHistorial()};$('qD').onchange=function(){fil.dir=this.value;vHistorial()};
+  Array.prototype.forEach.call(document.querySelectorAll('#v-historial tr.row'),function(tr){tr.onclick=function(){detalle(tr.getAttribute('data-id'))}});
+}
+function detalle(id){
+  var o=D.ops.filter(function(x){return x.id===id})[0];if(!o)return;
+  $('modalBody').innerHTML='<h3>'+esc(o.sim)+' · <span class="'+(o.dir==='BUY'?'up':'dn')+'">'+(o.dir==='BUY'?'Compra':'Venta')+'</span></h3><p class="mut" style="margin:4px 0 12px">'+o.fecha+' '+esc(o.hora||'')+'</p>'+
+   '<div class="stats" style="grid-template-columns:1fr 1fr">'+st('Resultado',fmt(pnl(o)),cls(pnl(o)),o.lotes+' lotes')+st('Entrada → Salida',(o.ent==null?'-':o.ent)+' → '+(o.sal==null?'-':o.sal),'',(o.ent!=null&&o.sal!=null?pips(o).toFixed(1)+' pips':''))+
+   st('SL / TP',(o.sl==null?'-':o.sl)+' / '+(o.tp==null?'-':o.tp),'','')+st('Setup',esc(o.setup)||'-','',esc(o.emo)+(o.plan?' · Plan: '+o.plan:''))+'</div>'+
+   (o.notas?'<div class="card" style="background:var(--card2)">'+esc(o.notas).replace(/\n/g,'<br>')+'</div>':'')+
+   '<div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="mEd">Editar</button><button class="btn sec" id="mCl">Cerrar</button></div>';
+  $('modal').classList.remove('hide');
+  $('mCl').onclick=cerrarM;$('mEd').onclick=function(){cerrarM();editId=id;tab='nueva';render()};
+}
+function cerrarM(){$('modal').classList.add('hide')}
+$('modal').onclick=function(e){if(e.target===$('modal'))cerrarM()};
+
+// ====== CALENDARIO ======
+function vCalendario(){
+  var y=calMes.getFullYear(),m=calMes.getMonth(),prim=new Date(y,m,1),dias=new Date(y,m+1,0).getDate(),off=(prim.getDay()+6)%7;
+  var porDia={};D.ops.forEach(function(o){(porDia[o.fecha]=porDia[o.fecha]||[]).push(o)});
+  var mesOps=D.ops.filter(function(o){return o.fecha.slice(0,7)===y+'-'+String(m+1).padStart(2,'0')}),sm=stats(mesOps);
+  var meses=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  var h='<div class="card"><div class="calh"><button class="btn sec sm" id="cPrev">‹</button><div style="text-align:center"><h3>'+meses[m]+' '+y+'</h3><span class="'+cls(sm.tot)+'"><b>'+fmt(sm.tot)+'</b></span> <span class="mut">· '+sm.n+' ops</span></div><button class="btn sec sm" id="cNext">›</button></div><div class="cal">';
+  ['L','M','X','J','V','S','D'].forEach(function(d){h+='<div class="h">'+d+'</div>'});
+  for(var i=0;i<off;i++)h+='<div class="d e"></div>';
+  for(var d=1;d<=dias;d++){var f=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),os=porDia[f];
+    var t=os?os.reduce(function(a,o){return a+pnl(o)},0):null;
+    h+='<div class="d'+(t>0?' p':t<0?' n':'')+(calSel===f?' sel':'')+'" data-f="'+f+'">'+d+(os?'<b class="'+cls(t)+'">'+fmt(t,0)+'</b><span class="mut">'+os.length+' op</span>':'')+'</div>'}
+  h+='</div></div>';
+  if(calSel){var os2=sorted().filter(function(o){return o.fecha===calSel}),nota=D.notas[calSel]||'';
+    h+='<div class="card" style="margin-top:14px"><h3 style="margin-bottom:8px">'+calSel+'</h3>';
+    if(os2.length){h+=os2.map(function(o){return '<div class="row" data-id="'+o.id+'" style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer"><span><span class="tag '+(o.dir==='BUY'?'buy':'sell')+'">'+(o.dir==='BUY'?'COMPRA':'VENTA')+'</span> '+esc(o.sim)+' '+esc(o.setup)+'</span><b class="'+cls(pnl(o))+'">'+fmt(pnl(o))+'</b></div>'}).join('')}
+    else h+='<p class="mut" style="margin:0 0 8px">Sin operaciones este día.</p>';
+    h+='<div style="margin-top:10px"><label>Nota del día (cómo me sentí, noticias, lecciones)</label><textarea id="cNota">'+esc(nota)+'</textarea></div><button class="btn sm" id="cGuardar" style="margin-top:8px">Guardar nota</button></div>'}
+  $('v-calendario').innerHTML=h;
+  $('cPrev').onclick=function(){calMes=new Date(y,m-1,1);vCalendario()};$('cNext').onclick=function(){calMes=new Date(y,m+1,1);vCalendario()};
+  Array.prototype.forEach.call(document.querySelectorAll('.cal .d[data-f]'),function(el){el.onclick=function(){calSel=el.getAttribute('data-f');vCalendario()}});
+  Array.prototype.forEach.call(document.querySelectorAll('#v-calendario .row'),function(el){el.onclick=function(){detalle(el.getAttribute('data-id'))}});
+  if(calSel)$('cGuardar').onclick=function(){var v=$('cNota').value.trim();if(v)D.notas[calSel]=v;else delete D.notas[calSel];guardar();toast('Nota guardada')};
+}
+
+// ====== AJUSTES ======
+function vAjustes(){
+  $('v-ajustes').innerHTML='<div class="grid2"><div class="card"><h3 style="margin-bottom:10px">Tu cuenta</h3><div class="form">'+
+   '<div><label>Capital inicial ($)</label><input type="number" id="aCap" value="'+D.cfg.capital+'"></div>'+
+   '<div><label>Símbolo por defecto</label><input id="aSim" value="'+esc(D.cfg.simbolo)+'"></div>'+
+   '<div><label>Tamaño del contrato (oro = 100)</label><input type="number" id="aCon" value="'+D.cfg.contrato+'"></div>'+
+   '<div><label>Tamaño de 1 pip (oro = 0.1)</label><input type="number" step="0.0001" id="aPip" value="'+D.cfg.pip+'"></div></div>'+
+   '<button class="btn" id="aGuardar" style="margin-top:12px">Guardar ajustes</button></div>'+
+   '<div class="card"><h3 style="margin-bottom:10px">Tus datos</h3><p class="mut" style="margin-top:0">Todo se guarda solo en este navegador. Descarga una copia de vez en cuando; así también puedes pasar tu journal a otro dispositivo.</p>'+
+   '<div style="display:grid;gap:8px"><button class="btn sec" id="aExp">Descargar copia (JSON)</button><button class="btn sec" id="aCsv">Descargar tabla (CSV / Excel)</button>'+
+   '<button class="btn sec" id="aImp">Importar copia (JSON)</button><input type="file" id="aFile" accept=".json" class="hide">'+
+   '<button class="btn dng" id="aBorrar">Borrar todas mis operaciones</button><button class="btn sec" id="aSalir">Cerrar sesión</button></div></div></div>';
+  $('aGuardar').onclick=function(){D.cfg.capital=parseFloat($('aCap').value)||0;D.cfg.simbolo=$('aSim').value.trim()||'XAUUSD';D.cfg.contrato=parseFloat($('aCon').value)||100;D.cfg.pip=parseFloat($('aPip').value)||0.1;guardar();toast('Ajustes guardados')};
+  $('aExp').onclick=function(){bajar('journal-'+user+'-'+hoyStr()+'.json',JSON.stringify(D,null,1),'application/json')};
+  $('aCsv').onclick=function(){var c=[['Fecha','Hora','Simbolo','Tipo','Lotes','Entrada','SL','TP','Salida','Resultado','Setup','Emocion','Siguio plan','Notas']];
+    sorted().forEach(function(o){c.push([o.fecha,o.hora,o.sim,o.dir,o.lotes,o.ent,o.sl,o.tp,o.sal,o.pl,o.setup,o.emo,o.plan,o.notas])});
+    bajar('journal-'+user+'.csv','﻿'+c.map(function(r){return r.map(function(v){v=v==null?'':String(v);return '"'+v.replace(/"/g,'""')+'"'}).join(',')}).join('\n'),'text/csv')};
+  $('aImp').onclick=function(){$('aFile').click()};
+  $('aFile').onchange=function(){var f=this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){try{var x=JSON.parse(rd.result);if(!x||!Array.isArray(x.ops))throw 0;
+    if(confirm('Esto reemplaza tus datos actuales por la copia ('+x.ops.length+' operaciones). ¿Continuar?')){D=Object.assign(nuevoD(),x);guardar();render();toast('Copia importada')}}catch(e){alert('Archivo no válido')}};rd.readAsText(f)};
+  $('aBorrar').onclick=function(){if(confirm('¿Borrar TODAS tus operaciones? No se puede deshacer.')&&confirm('¿Segura/o? Descarga una copia antes si no lo has hecho.')){D.ops=[];D.notas={};guardar();render();toast('Datos borrados')}};
+  $('aSalir').onclick=salir;
+}
+function bajar(n,t,m){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500)}
+
+window.J={ir:function(t){tab=t;render()}};
+})();
+</script>
+</body>
+</html>
