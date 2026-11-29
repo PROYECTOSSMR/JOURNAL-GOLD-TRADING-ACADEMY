@@ -94,33 +94,29 @@ svg text{fill:var(--mut);font-size:11px}
   <div class="card">
     <h1>Journal de <span>Trading</span></h1>
     <div class="seg" id="lTabs"><button type="button" class="on buy" id="lTIn">Entrar</button><button type="button" id="lTNew">Crear cuenta</button></div>
-    <p class="mut" id="lInfo" style="margin:0;text-align:center;font-size:13px">Tus operaciones se guardan solo en este dispositivo.</p>
+    <p class="mut" id="lInfo" style="margin:0;text-align:center;font-size:13px">Tus operaciones se guardan en la nube y las ves desde cualquier dispositivo.</p>
     <div><label>Usuario</label><input id="lUser" maxlength="20" placeholder="Ej: carlos_gold" autocomplete="username" autocapitalize="none"></div>
     <div><label>Contraseña</label><input id="lPass" type="password" placeholder="Tu contraseña" autocomplete="current-password"></div>
     <div id="lNewBox" class="hide" style="display:grid;gap:12px">
       <div><label>Repite la contraseña</label><input id="lPass2" type="password" placeholder="Repite la contraseña" autocomplete="new-password"></div>
-      <div><label id="lLbl">Clave de acceso (te la da el administrador)</label><input id="lClave" type="password" placeholder="Clave de invitados" autocomplete="off"></div>
+      <p class="mut" style="margin:0;font-size:12px">Al crear tu cuenta quedará <b>pendiente</b> hasta que el administrador la apruebe.</p>
     </div>
     <div class="err" id="lErr"></div>
     <button class="btn" id="lBtn">Entrar</button>
-    <a href="#" id="lOlv" class="mut" style="text-align:center;font-size:13px">Olvidé mi contraseña</a>
+    <p class="mut" style="margin:0;text-align:center;font-size:12px">¿Olvidaste tu contraseña? Pídele ayuda al administrador.</p>
   </div>
 </div>
 
-<div id="adm" class="wrap hide">
-  <header><h1>Panel del <span>administrador</span></h1><a href="#" id="admSalir" class="mut">Volver</a></header>
-  <div class="card" id="admA" style="max-width:420px;display:grid;gap:10px"><label>Clave maestra</label><input id="admK" type="password" autocomplete="off"><div class="err" id="admE"></div><button class="btn" id="admB">Entrar</button></div>
-  <div id="admB2" class="hide">
-    <div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:6px">1. Escribe los usuarios a invitar</h3>
-      <p class="mut" style="margin:0 0 8px;font-size:13px">Uno por línea (3 a 20 caracteres: letras, números, espacio, punto, guion o guion bajo). Se genera un código personal para cada uno.</p>
-      <textarea id="admN" placeholder="carlos&#10;ana_trader&#10;luis"></textarea><div style="margin-top:8px"><button class="btn" id="admG">Generar códigos</button></div></div>
-    <div id="admR" class="hide">
-      <div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:6px">2. Mándale a cada persona su usuario y código</h3><p class="mut" style="margin:0 0 8px;font-size:13px">Guarda esta lista: los códigos no se pueden volver a ver después.</p><div class="tw" id="admT"></div><textarea id="admM" readonly style="margin-top:8px;min-height:120px"></textarea><button class="btn sec sm" id="admC1" style="margin-top:6px">Copiar mensajes</button></div>
-      <div class="card"><h3 style="margin-bottom:6px">3. Pega estas líneas en el archivo</h3><p class="mut" style="margin:0 0 8px;font-size:13px">Dentro de <b>INVITADOS = { ... }</b>, junto a las que ya tenías. Luego sube el archivo a GitHub. Para quitar a alguien, borra su línea.</p><textarea id="admL" readonly style="min-height:110px;font-family:monospace;font-size:12px"></textarea><button class="btn sec sm" id="admC2" style="margin-top:6px">Copiar líneas</button></div>
-    </div>
-    <div class="card" style="margin-top:14px"><h3 style="margin-bottom:6px">Invitados actuales</h3><div id="admX" class="mut"></div></div>
+<div id="espera" class="hide" style="min-height:100vh;display:none;align-items:center;justify-content:center;padding:16px">
+  <div class="card" style="width:100%;max-width:420px;display:grid;gap:12px;text-align:center">
+    <h2 id="esT">Cuenta pendiente</h2>
+    <p class="mut" id="esM" style="margin:0"></p>
+    <button class="btn" id="esR">Revisar de nuevo</button>
+    <button class="btn sec" id="esS">Salir</button>
   </div>
 </div>
+
+<div id="cargando" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);z-index:50"><span class="mut">Cargando…</span></div>
 
 <div id="app" class="wrap hide">
   <header>
@@ -130,6 +126,7 @@ svg text{fill:var(--mut);font-size:11px}
       <div class="tab" data-t="nueva">+ Operación</div>
       <div class="tab" data-t="historial">Historial</div>
       <div class="tab" data-t="calendario">Calendario</div>
+      <div class="tab hide" data-t="usuarios" id="tUsu">Usuarios</div>
       <div class="tab" data-t="ajustes">Ajustes</div>
       <div class="tab" id="tSalir">Salir</div>
     </div>
@@ -140,149 +137,136 @@ svg text{fill:var(--mut);font-size:11px}
   <section id="v-nueva" class="hide"></section>
   <section id="v-historial" class="hide"></section>
   <section id="v-calendario" class="hide"></section>
+  <section id="v-usuarios" class="hide"></section>
   <section id="v-ajustes" class="hide"></section>
 </div>
 
 <div id="modal" class="modal hide"><div class="card" id="modalBody"></div></div>
 
-<script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 (function(){
 'use strict';
-// ====== CONFIGURACION: la clave de acceso se guarda como huella (hash), no en texto ======
-// Clave por defecto: oro2026   ->  para cambiarla abre  index.html#generar  y pega la nueva huella aqui
-var CLAVE_HASH = 'GENERAR_HASH';   // clave MAESTRA del administrador (abre #admin)
-
-// ====== LISTA DE INVITADOS AUTORIZADOS ======
-// Mientras esta lista este vacia, cualquiera con la clave maestra puede crear cuenta.
-// Cuando tenga usuarios, SOLO ellos pueden crear cuenta y entrar, cada uno con su propio codigo.
-// Para agregar: abre  index.html#admin , genera los codigos y pega las lineas aqui.
-// Para quitar el acceso a alguien: borra su linea y vuelve a subir el archivo.
-var INVITADOS = {  'samara x': '883717b88da184a080c3f9eb8b231a8783de7b52aa2e297ed2c261a9e2912062',
-  // 'SAMARA X': 'huella',
+// ====== CONFIGURACION DE FIREBASE (datos publicos del proyecto) ======
+var FB={
+  apiKey:"AIzaSyCXmGNXBVFolxqdeRvTVFg-_6iw-NnDCHc",
+  authDomain:"journal-trading-61c9d.firebaseapp.com",
+  projectId:"journal-trading-61c9d",
+  storageBucket:"journal-trading-61c9d.firebasestorage.app",
+  messagingSenderId:"106942864827",
+  appId:"1:106942864827:web:abdd6d2ff5193b1a9af89e"
 };
-
-function cyrb53(s){var h1=0xdeadbeef,h2=0x41c6ce57;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}
- h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
- return (4294967296*(2097151&h2)+(h1>>>0)).toString(36)}
+var ADMIN_UID='hFJcwABFahdbNwqkO5T0I4eD4eG2';
+var fbApp=initializeApp(FB),auth=getAuth(fbApp),db=getFirestore(fbApp);
 var $=function(id){return document.getElementById(id)};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
-
-// ===== herramienta para generar huella =====
-if(location.hash==='#generar'){
-  var k=prompt('Escribe la nueva clave de acceso:');
-  if(k){prompt('Copia esta huella y reemplaza CLAVE_HASH en el archivo:',cyrb53(k.trim()))}
-}
-if(CLAVE_HASH==='GENERAR_HASH')CLAVE_HASH=cyrb53('oro2026');
-function modoLista(){return Object.keys(INVITADOS).length>0}
-function normCod(c){return String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}
-function huellaCod(u,c){var t='journal|'+u.toLowerCase()+'|'+normCod(c);
-  try{return crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)).then(hex)}catch(e){return Promise.resolve('x'+cyrb53(t)+cyrb53(t+'#'))}}
-function validaCodigo(u,c){
-  if(!modoLista())return Promise.resolve(cyrb53(String(c).trim())===CLAVE_HASH);
-  var h=INVITADOS[u.toLowerCase()];if(!h)return Promise.resolve(false);
-  return huellaCod(u,c).then(function(x){return x===h})}
-function autorizado(u){return !modoLista()||!!INVITADOS[u.toLowerCase()]}
 
 // ====== estado ======
 var PREF='journal-trading-v1:';
 var CT={fondeo:'CUENTA DE FONDEO',real:'CUENTA REAL',demo:'CUENTA DEMO'};
-var IDB=null;
-function idb(){return new Promise(function(ok,no){if(IDB)return ok(IDB);try{var r=indexedDB.open('journal-capturas',1);r.onupgradeneeded=function(){r.result.createObjectStore('imgs',{keyPath:'id'})};r.onsuccess=function(){IDB=r.result;ok(IDB)};r.onerror=function(){no(r.error)}}catch(e){no(e)}})}
-function idbTx(m,fn){return idb().then(function(d){return new Promise(function(ok,no){var t=d.transaction('imgs',m),st=t.objectStore('imgs'),res=fn(st);t.oncomplete=function(){ok(res&&res.result)};t.onerror=function(){no(t.error)}})})}
-function imgPut(id,data){return idbTx('readwrite',function(st){st.put({id:id,u:user.toLowerCase(),data:data})})}
-function imgGet(id){return idbTx('readonly',function(st){return st.get(id)}).then(function(r){return r&&r.data||null})}
-function imgDel(id){return idbTx('readwrite',function(st){st.delete(id)}).catch(function(){})}
-function imgAll(){return idbTx('readonly',function(st){return st.getAll()}).then(function(a){return (a||[]).filter(function(x){return x.u===user.toLowerCase()})})}
+var uid=null,esAdmin=false,registrando=false;
+function refUsu(){return doc(db,'usuarios',uid)}
+function imgPut(id,data){return setDoc(doc(db,'usuarios',uid,'imgs',id),{data:data})}
+function imgGet(id){return getDoc(doc(db,'usuarios',uid,'imgs',id)).then(function(r){return r.exists()?r.data().data:null}).catch(function(){return null})}
+function imgDel(id){return deleteDoc(doc(db,'usuarios',uid,'imgs',id)).catch(function(){})}
+function imgAll(){return getDocs(collection(db,'usuarios',uid,'imgs')).then(function(q){var a=[];q.forEach(function(d){a.push({id:d.id,data:d.data().data})});return a})}
+function nubeOp(r){return setDoc(doc(db,'usuarios',uid,'ops',r.id),JSON.parse(JSON.stringify(r)))}
+function nubeBorrarOp(id){return deleteDoc(doc(db,'usuarios',uid,'ops',id)).catch(function(){})}
+function lotes(arr,fn){var p=Promise.resolve();for(var i=0;i<arr.length;i+=400){(function(ch){p=p.then(function(){var b=writeBatch(db);ch.forEach(function(x){fn(b,x)});return b.commit()})})(arr.slice(i,i+400))}return p}
 function comprimir(file){return new Promise(function(ok,no){var fr=new FileReader();fr.onerror=no;fr.onload=function(){var im=new Image();im.onerror=no;im.onload=function(){
-  var mx=D.cfg.imgMax||1200,k=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
-  var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',D.cfg.imgQ||0.75))};im.src=fr.result};fr.readAsDataURL(file)})}
+  var mx=D.cfg.imgMax||1200,k=Math.min(1,mx/Math.max(im.width,im.height)),q=D.cfg.imgQ||0.75,out;
+  for(var t=0;t<8;t++){var c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));
+    var g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',q);
+    if(out.length<=700000)break;if(q>0.45)q-=0.15;else k*=0.8}
+  ok(out)};im.src=fr.result};fr.readAsDataURL(file)})}
 var pend=[],pendDel=[];
 var user=null, D=null, tab='resumen', calMes=new Date(), calSel=null, editId=null, dir='BUY';
-function key(){return PREF+user.toLowerCase()}
-function nuevoD(){return {ops:[],cfg:{capital:1000,contrato:100,pip:0.1,simbolo:'XAUUSD',imgMax:1200,imgQ:0.75,cuenta:'fondeo',cuentaNom:''},notas:{}}}
-function cargar(){try{var r=localStorage.getItem(key());D=r?JSON.parse(r):nuevoD()}catch(e){D=nuevoD()}
- D.cfg=Object.assign({capital:1000,contrato:100,pip:0.1,simbolo:'XAUUSD',imgMax:1200,imgQ:0.75,cuenta:'fondeo',cuentaNom:''},D.cfg||{});D.ops=D.ops||[];D.notas=D.notas||{}}
-function guardar(){try{localStorage.setItem(key(),JSON.stringify(D))}catch(e){toast('No se pudo guardar (almacenamiento lleno o bloqueado)')}}
+function nuevoD(){return {ops:[],cfg:cfgBase(),notas:{}}}
+function cfgBase(){return {capital:1000,contrato:100,pip:0.1,simbolo:'XAUUSD',imgMax:1200,imgQ:0.75,cuenta:'fondeo',cuentaNom:''}}
+function cargarNube(){
+  return Promise.all([getDoc(doc(db,'usuarios',uid,'meta','perfil')),getDocs(collection(db,'usuarios',uid,'ops'))]).then(function(r){
+    var m=r[0].exists()?r[0].data():{},ops=[];r[1].forEach(function(d){ops.push(d.data())});
+    D={ops:ops,cfg:Object.assign(cfgBase(),m.cfg||{}),notas:m.notas||{}}})}
+function guardar(){setDoc(doc(db,'usuarios',uid,'meta','perfil'),JSON.parse(JSON.stringify({cfg:D.cfg,notas:D.notas}))).catch(function(){toast('No se pudo guardar (revisa tu conexión)')})}
 function toast(m){var t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove()},2200)}
 function fmt(n,d){if(n==null||isNaN(n))return '-';return (n<0?'-':'')+'$'+Math.abs(n).toFixed(d==null?2:d)}
 function cls(n){return n>0?'up':n<0?'dn':''}
 function hoyStr(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 
-// ====== panel de administrador ======
-if(location.hash==='#admin'){
-  $('login').classList.add('hide');$('adm').classList.remove('hide');
-  $('admSalir').onclick=function(e){e.preventDefault();location.hash='';location.reload()};
-  var admIn=function(){if(cyrb53($('admK').value.trim())!==CLAVE_HASH){$('admE').textContent='Clave maestra incorrecta';return}
-    $('admA').classList.add('hide');$('admB2').classList.remove('hide');
-    var ks=Object.keys(INVITADOS);$('admX').textContent=ks.length?ks.join(', ')+' ('+ks.length+')':'Todavía no hay invitados en la lista: por ahora cualquiera con la clave maestra puede crear cuenta.'};
-  $('admB').onclick=admIn;$('admK').onkeydown=function(e){if(e.key==='Enter')admIn()};
-  $('admG').onclick=function(){
-    var nombres=$('admN').value.split(/\n/).map(function(x){return x.trim()}).filter(Boolean),ok=[],mal=[];
-    nombres.forEach(function(n){if(/^[A-Za-zÁÉÍÓÚáéíóúÑñÜü0-9._ -]{3,20}$/.test(n)&&ok.map(function(x){return x.toLowerCase()}).indexOf(n.toLowerCase())<0)ok.push(n);else mal.push(n)});
-    if(mal.length)alert('Estos usuarios no son válidos o están repetidos y se omiten:\n'+mal.join('\n'));
-    if(!ok.length)return;
-    var AL='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',gen=function(){var a=new Uint8Array(8),c='';crypto.getRandomValues(a);for(var i=0;i<8;i++){c+=AL[a[i]%AL.length];if(i===3)c+='-'}return c};
-    var items=ok.map(function(n){return {n:n,c:gen()}});
-    Promise.all(items.map(function(it){return huellaCod(it.n,it.c).then(function(h){it.h=h})})).then(function(){
-      var url=location.origin+location.pathname;
-      $('admT').innerHTML='<table><thead><tr><th>Usuario</th><th>Código</th></tr></thead><tbody>'+items.map(function(i){return '<tr><td>'+esc(i.n)+'</td><td><b style="color:var(--gold)">'+i.c+'</b></td></tr>'}).join('')+'</tbody></table>';
-      $('admM').value=items.map(function(i){return 'Tu acceso al Journal de Trading:\n'+url+'\nUsuario: '+i.n+'\nCódigo personal: '+i.c+'\n(Entra a "Crear cuenta", pon ese usuario y código, y elige tu contraseña.)'}).join('\n\n---\n\n');
-      $('admL').value=items.map(function(i){return "  '"+i.n.toLowerCase()+"': '"+i.h+"',"}).join('\n');
-      $('admR').classList.remove('hide')})};
-  var cp=function(id){return function(){var t=$(id);t.select();try{document.execCommand('copy');toast('Copiado')}catch(e){}}};
-  $('admC1').onclick=cp('admM');$('admC2').onclick=cp('admL');
-}
-
-// ====== cuentas (usuario + contraseña, guardadas en este dispositivo) ======
+// ====== cuentas en la nube (Firebase) ======
 var modo='in';
-if(modoLista()){$('lLbl').textContent='Tu código personal (te lo da el administrador)';$('lClave').placeholder='Ej: K7QM-4XP2'}
-function cuentas(){try{return JSON.parse(localStorage.getItem('journal-cuentas-v1')||'{}')}catch(e){return {}}}
-function guardaCuentas(c){localStorage.setItem('journal-cuentas-v1',JSON.stringify(c))}
-function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2)}).join('')}
-function hashPass(p,salt){
-  try{var enc=new TextEncoder();return crypto.subtle.importKey('raw',enc.encode(p),'PBKDF2',false,['deriveBits']).then(function(k){
-    return crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:100000,hash:'SHA-256'},k,256)}).then(hex)}
-  catch(e){return Promise.resolve('x'+cyrb53(salt+p)+cyrb53(p+salt))}
-}
-function nuevaSal(){try{var a=new Uint8Array(16);crypto.getRandomValues(a);return hex(a)}catch(e){return String(Math.random()).slice(2)+Date.now()}}
+function emailDe(u){var s=u.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9._-]/g,'-').replace(/\.{2,}/g,'.').replace(/^[.-]+|[.]+$/g,'');return s.length>=3?s+'@journal.app':null}
+function msgErr(e){var c=(e&&e.code)||'';
+  var m={'auth/email-already-in-use':'Ese usuario ya existe. Elige otro o entra.','auth/invalid-credential':'Usuario o contraseña incorrectos','auth/wrong-password':'Usuario o contraseña incorrectos','auth/user-not-found':'Usuario o contraseña incorrectos','auth/invalid-login-credentials':'Usuario o contraseña incorrectos',
+   'auth/weak-password':'La contraseña es muy débil (mínimo 6 caracteres)','auth/too-many-requests':'Demasiados intentos. Espera unos minutos.','auth/network-request-failed':'Sin conexión a internet',
+   'auth/unauthorized-domain':'Este dominio no está autorizado en Firebase (Authentication → Configuración → Dominios autorizados)','auth/operation-not-allowed':'Falta activar Correo/contraseña en Firebase','auth/invalid-email':'Usuario no válido','permission-denied':'Sin permiso (revisa las reglas de Firestore)'}[c];
+  return m||('Error: '+(c||(e&&e.message)||'desconocido'))}
 function setModo(m){modo=m;$('lTIn').className=m==='in'?'on buy':'';$('lTNew').className=m==='new'?'on buy':'';
   $('lNewBox').classList.toggle('hide',m!=='new');$('lNewBox').style.display=m==='new'?'grid':'';$('lBtn').textContent=m==='in'?'Entrar':'Crear mi cuenta';
-  $('lOlv').classList.toggle('hide',m!=='in');$('lErr').textContent='';$('lPass').autocomplete=m==='in'?'current-password':'new-password'}
+  $('lErr').textContent='';$('lPass').autocomplete=m==='in'?'current-password':'new-password'}
 $('lTIn').onclick=function(){setModo('in')};$('lTNew').onclick=function(){setModo('new')};
-Array.prototype.forEach.call(['lUser','lPass','lPass2','lClave'],function(id){$(id).onkeydown=function(e){if(e.key==='Enter')login()}});
+['lUser','lPass','lPass2'].forEach(function(id){$(id).onkeydown=function(e){if(e.key==='Enter')login()}});
 $('lBtn').onclick=login;
-$('lOlv').onclick=function(e){e.preventDefault();var u=$('lUser').value.trim().toLowerCase(),c=cuentas();
-  if(!u||!c[u]){$('lErr').textContent='Escribe tu usuario arriba y vuelve a tocar "Olvidé mi contraseña"';return}
-  var k=prompt('Para restablecer necesitas '+(modoLista()?'tu código personal':'la clave de acceso de invitados')+'.\nOJO: se borrarán la cuenta '+c[u].n+' y TODAS sus operaciones de este dispositivo.\n\n'+(modoLista()?'Código personal:':'Clave de acceso:'));
-  if(k==null)return;
-  validaCodigo(u,k).then(function(ok){if(!ok){$('lErr').textContent='Código o clave incorrectos';return}
-  delete c[u];guardaCuentas(c);try{localStorage.removeItem(PREF+u)}catch(e2){}
-  idb().then(function(){return idbTx('readonly',function(st){return st.getAll()})}).then(function(a){return Promise.all((a||[]).filter(function(x){return x.u===u}).map(function(x){return idbTx('readwrite',function(st){st.delete(x.id)})}))}).catch(function(){}).then(function(){
-    setModo('new');$('lUser').value=u;$('lErr').textContent='Cuenta borrada. Crea una nueva con el mismo usuario.'})})};
-try{var ss=location.hash==='#admin'?null:sessionStorage.getItem('journal-sesion');if(ss){var o=JSON.parse(ss);var cc=cuentas();if(o&&o.n&&cc[o.n.toLowerCase()]&&autorizado(o.n))entrar(cc[o.n.toLowerCase()].n)}}catch(e){}
+function pantalla(p){$('cargando').classList.add('hide');$('cargando').style.display='none';
+  $('login').classList.toggle('hide',p!=='login');$('app').classList.toggle('hide',p!=='app');
+  $('espera').classList.toggle('hide',p!=='espera');$('espera').style.display=p==='espera'?'flex':'none'}
 function login(){
-  var n=$('lUser').value.trim(),p=$('lPass').value,E=$('lErr'),c=cuentas(),k=n.toLowerCase();E.textContent='';
+  var n=$('lUser').value.trim(),p=$('lPass').value,E=$('lErr');E.textContent='';
   if(!n){E.textContent='Escribe tu usuario';return}
   if(!p){E.textContent='Escribe tu contraseña';return}
-  if(modo==='in'){
-    if(!autorizado(k)){E.textContent='Tu acceso no está activo. Pídele al administrador que te autorice.';return}
-    if(!c[k]){E.textContent='Ese usuario no existe en este dispositivo. Toca "Crear cuenta".';return}
-    hashPass(p,c[k].s).then(function(h){if(h!==c[k].h){E.textContent='Usuario o contraseña incorrectos';return}
-      try{sessionStorage.setItem('journal-sesion',JSON.stringify({n:c[k].n}))}catch(e){}entrar(c[k].n)});
-    return}
+  var em=emailDe(n);if(!em){E.textContent='Usuario no válido (mínimo 3 letras o números)';return}
+  if(modo==='in'){signInWithEmailAndPassword(auth,em,p).catch(function(e){E.textContent=msgErr(e)});return}
   if(!/^[A-Za-zÁÉÍÓÚáéíóúÑñÜü0-9._ -]{3,20}$/.test(n)){E.textContent='El usuario: 3 a 20 caracteres (letras, números, espacio, punto, guion o guion bajo)';return}
-  if(c[k]){E.textContent='Ese usuario ya existe. Elige otro o entra.';return}
   if(p.length<6){E.textContent='La contraseña debe tener al menos 6 caracteres';return}
   if(p!==$('lPass2').value){E.textContent='Las contraseñas no coinciden';return}
-  if(!autorizado(k)){E.textContent='Ese usuario no está en la lista de invitados. Escribe exactamente el usuario que te dio el administrador.';return}
-  validaCodigo(k,$('lClave').value).then(function(ok){if(!ok){E.textContent=modoLista()?'Código personal incorrecto':'Clave de acceso incorrecta';return}
-  var sal=nuevaSal();
-  hashPass(p,sal).then(function(h){var cs=cuentas();cs[k]={n:n,s:sal,h:h,t:Date.now()};
-    try{guardaCuentas(cs)}catch(e){E.textContent='No se pudo guardar la cuenta (almacenamiento bloqueado)';return}
-    try{sessionStorage.setItem('journal-sesion',JSON.stringify({n:n}))}catch(e){}entrar(n)})});
+  registrando=true;
+  createUserWithEmailAndPassword(auth,em,p).then(function(c){
+    return setDoc(doc(db,'usuarios',c.user.uid),{nombre:n,estado:'pendiente',creado:serverTimestamp()}).then(function(){registrando=false;iniciar(c.user)})
+  }).catch(function(e){registrando=false;E.textContent=msgErr(e);if(auth.currentUser&&!uid)signOut(auth)});
 }
-function entrar(n){user=n;cargar();$('login').classList.add('hide');$('app').classList.remove('hide');$('hola').textContent='· '+user;render()}
-function salir(){try{sessionStorage.removeItem('journal-sesion')}catch(e){}location.hash='';location.reload()}
+onAuthStateChanged(auth,function(u){
+  if(registrando)return;
+  if(!u){uid=null;pantalla('login');return}
+  iniciar(u)});
+function iniciar(u){
+  uid=u.uid;esAdmin=(uid===ADMIN_UID);
+  if(esAdmin){user='Administrador';return cargarNube().then(entrar).catch(falla)}
+  return getDoc(refUsu()).then(function(d){
+    if(!d.exists()){var nom=(u.email||'usuario').split('@')[0];return setDoc(refUsu(),{nombre:nom,estado:'pendiente',creado:serverTimestamp()}).then(function(){return {nombre:nom,estado:'pendiente'}})}
+    return d.data()}).then(function(x){
+    user=x.nombre;
+    if(x.estado==='activo')return cargarNube().then(entrar);
+    espera(x.estado)}).catch(falla)}
+function falla(e){pantalla('login');$('lErr').textContent=msgErr(e)}
+function espera(est){pantalla('espera');
+  $('esT').textContent=est==='bloqueado'?'Acceso bloqueado':'Cuenta pendiente de aprobación';
+  $('esM').textContent=est==='bloqueado'?'El administrador desactivó tu acceso. Comunícate con él.':'Hola '+user+'. Tu cuenta se creó bien. Cuando el administrador la apruebe podrás entrar. Toca "Revisar de nuevo" para comprobar.'}
+$('esR').onclick=function(){if(auth.currentUser)iniciar(auth.currentUser)};
+$('esS').onclick=function(){salir()};
+function entrar(){$('hola').textContent='· '+user;$('tUsu').classList.toggle('hide',!esAdmin);pantalla('app');tab='resumen';render();if(esAdmin)contarPend()}
+function salir(){signOut(auth).then(function(){location.reload()})}
+
+// ====== administrador: usuarios ======
+function contarPend(){getDocs(collection(db,'usuarios')).then(function(q){var n=0;q.forEach(function(d){if(d.data().estado==='pendiente')n++});$('tUsu').textContent='Usuarios'+(n?' ('+n+')':'')}).catch(function(){})}
+function vUsuarios(){
+  $('v-usuarios').innerHTML='<div class="card"><div class="calh"><h3>Usuarios</h3><button class="btn sec sm" id="uR">Actualizar</button></div><div id="uL" class="mut">Cargando…</div></div>';
+  $('uR').onclick=vUsuarios;
+  getDocs(collection(db,'usuarios')).then(function(q){
+    var a=[];q.forEach(function(d){var x=d.data();a.push({id:d.id,nombre:x.nombre,estado:x.estado,t:x.creado&&x.creado.toMillis?x.creado.toMillis():0})});
+    var ord={pendiente:0,activo:1,bloqueado:2};a.sort(function(x,y){return (ord[x.estado]-ord[y.estado])||(y.t-x.t)});
+    if(!a.length){$('uL').textContent='Todavía no se ha registrado nadie.';return}
+    var h='<div class="tw"><table><thead><tr><th>Usuario</th><th>Estado</th><th>Registro</th><th></th></tr></thead><tbody>';
+    a.forEach(function(x){
+      var col=x.estado==='activo'?'up':x.estado==='bloqueado'?'dn':'';
+      h+='<tr><td>'+esc(x.nombre)+'</td><td class="'+col+'"><b>'+esc(x.estado)+'</b></td><td>'+(x.t?new Date(x.t).toLocaleDateString():'-')+'</td><td>'+
+        (x.estado!=='activo'?'<button class="btn sm" data-u="'+x.id+'" data-e="activo">Aprobar</button> ':'')+
+        (x.estado!=='bloqueado'?'<button class="btn dng sm" data-u="'+x.id+'" data-e="bloqueado">Bloquear</button>':'')+'</td></tr>'});
+    $('uL').innerHTML=h+'</tbody></table></div>';
+    Array.prototype.forEach.call($('uL').querySelectorAll('button[data-u]'),function(b){b.onclick=function(){
+      b.disabled=true;updateDoc(doc(db,'usuarios',b.getAttribute('data-u')),{estado:b.getAttribute('data-e')}).then(function(){toast('Listo');vUsuarios();contarPend()}).catch(function(e){b.disabled=false;toast(msgErr(e))})}})
+  }).catch(function(e){$('uL').textContent='No se pudo cargar: '+msgErr(e)})}
 
 // ====== calculos ======
 function pnl(o){return +o.pl||0}
@@ -310,8 +294,8 @@ function pintaCuenta(){
 function render(){
   pintaCuenta();
   Array.prototype.forEach.call($('tabs').children,function(el){el.classList.toggle('on',el.getAttribute('data-t')===tab)});
-  ['resumen','nueva','historial','calendario','ajustes'].forEach(function(t){$('v-'+t).classList.toggle('hide',t!==tab)});
-  ({resumen:vResumen,nueva:vNueva,historial:vHistorial,calendario:vCalendario,ajustes:vAjustes})[tab]();
+  ['resumen','nueva','historial','calendario','usuarios','ajustes'].forEach(function(t){$('v-'+t).classList.toggle('hide',t!==tab)});
+  ({resumen:vResumen,nueva:vNueva,historial:vHistorial,calendario:vCalendario,usuarios:vUsuarios,ajustes:vAjustes})[tab]();
 }
 
 // ====== RESUMEN ======
@@ -381,7 +365,7 @@ function vNueva(){
   $('fDrop').ondrop=function(e){e.preventDefault();this.classList.remove('on');addFiles(e.dataTransfer.files)};
   $('fGuardar').onclick=function(){guardarOp(o)};
   if(o){$('fCancel').onclick=function(){editId=null;tab='historial';render()};
-    $('fDel').onclick=function(){if(confirm('¿Eliminar esta operación?')){(o.imgs||[]).forEach(imgDel);D.ops=D.ops.filter(function(x){return x.id!==o.id});guardar();editId=null;tab='historial';render();toast('Eliminada')}}}
+    $('fDel').onclick=function(){if(confirm('¿Eliminar esta operación?')){(o.imgs||[]).forEach(imgDel);nubeBorrarOp(o.id);D.ops=D.ops.filter(function(x){return x.id!==o.id});editId=null;tab='historial';render();toast('Eliminada')}}}
 }
 function addFiles(fl){
   var arr=Array.prototype.slice.call(fl).filter(function(f){return /^image\//.test(f.type)});
@@ -414,11 +398,12 @@ function guardarOp(o){
   }
   r.pl=pl;r.auto=auto;r.imgs=pend.map(function(p){return p.id});
   var nuevos=pend.filter(function(p){return !p.old}),borrar=pendDel.slice();
+  $('fGuardar').disabled=true;
   Promise.all(nuevos.map(function(p){return imgPut(p.id,p.data)})).then(function(){
-    borrar.forEach(imgDel);
+    borrar.forEach(imgDel);return nubeOp(r)}).then(function(){
     if(o){D.ops[D.ops.indexOf(o)]=r}else D.ops.push(r);
     D.cfg.simbolo=r.sim;guardar();editId=null;pend=[];pendDel=[];tab='historial';render();toast('Operación guardada');
-  }).catch(function(){$('fErr').textContent='No se pudieron guardar las capturas (¿almacenamiento bloqueado o lleno?)'});
+  }).catch(function(e){$('fGuardar').disabled=false;$('fErr').textContent='No se pudo guardar: '+msgErr(e)});
 }
 
 // ====== HISTORIAL ======
@@ -498,27 +483,50 @@ function vAjustes(){
    '<div><label>Calidad</label><select id="aImgQ">'+[[0.55,'Baja (ocupa menos)'],[0.75,'Media'],[0.9,'Alta']].map(function(x){return '<option value="'+x[0]+'"'+(D.cfg.imgQ===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></div>'+
    '<div class="full mut" id="aUso" style="font-size:13px">Calculando espacio usado…</div></div>'+
    '<button class="btn" id="aGuardar" style="margin-top:12px">Guardar ajustes</button></div>'+
-   '<div class="card"><h3 style="margin-bottom:10px">Tus datos</h3><p class="mut" style="margin-top:0">Todo se guarda solo en este navegador. Descarga una copia de vez en cuando; así también puedes pasar tu journal a otro dispositivo.</p>'+
+   '<div class="card"><h3 style="margin-bottom:10px">Tus datos</h3><p class="mut" style="margin-top:0">Tus datos están guardados en la nube y los ves desde cualquier dispositivo. Aun así, descarga una copia de vez en cuando.</p>'+
    '<div style="display:grid;gap:8px"><button class="btn sec" id="aExp">Descargar copia (JSON)</button><button class="btn sec" id="aCsv">Descargar tabla (CSV / Excel)</button>'+
    '<button class="btn sec" id="aImp">Importar copia (JSON)</button><input type="file" id="aFile" accept=".json" class="hide">'+
-   '<button class="btn dng" id="aBorrar">Borrar todas mis operaciones</button><button class="btn sec" id="aSalir">Cerrar sesión</button></div></div></div>'+
+   '<button class="btn sec hide" id="aLocal">⬆ Subir datos guardados en este dispositivo</button><button class="btn dng" id="aBorrar">Borrar todas mis operaciones</button><button class="btn sec" id="aSalir">Cerrar sesión</button></div></div></div>'+
    '<div class="card" style="margin-top:14px;max-width:420px"><h3 style="margin-bottom:10px">Cambiar contraseña</h3><div style="display:grid;gap:10px"><div><label>Contraseña actual</label><input type="password" id="pA" autocomplete="current-password"></div><div><label>Nueva contraseña (mín. 6)</label><input type="password" id="pN" autocomplete="new-password"></div><div class="err" id="pE"></div><button class="btn" id="pG">Cambiar contraseña</button></div></div>';
-  $('pG').onclick=function(){var c=cuentas(),k=user.toLowerCase(),a=$('pA').value,nw=$('pN').value;
-    if(!c[k]){$('pE').textContent='Cuenta no encontrada';return}if(nw.length<6){$('pE').textContent='La nueva debe tener al menos 6 caracteres';return}
-    hashPass(a,c[k].s).then(function(h){if(h!==c[k].h){$('pE').textContent='La contraseña actual no es correcta';return}
-      var sal=nuevaSal();return hashPass(nw,sal).then(function(h2){c[k].s=sal;c[k].h=h2;guardaCuentas(c);$('pA').value='';$('pN').value='';$('pE').textContent='';toast('Contraseña cambiada')})})};
+  $('pG').onclick=function(){var a=$('pA').value,nw=$('pN').value,E=$('pE'),u=auth.currentUser;E.textContent='';
+    if(nw.length<6){E.textContent='La nueva debe tener al menos 6 caracteres';return}
+    reauthenticateWithCredential(u,EmailAuthProvider.credential(u.email,a)).then(function(){return updatePassword(u,nw)}).then(function(){$('pA').value='';$('pN').value='';toast('Contraseña cambiada')}).catch(function(e){E.textContent=(e&&(e.code==='auth/invalid-credential'||e.code==='auth/wrong-password'))?'La contraseña actual no es correcta':msgErr(e)})};
   $('aGuardar').onclick=function(){D.cfg.cuenta=$('aCta').value;D.cfg.cuentaNom=$('aCtaNom').value.trim();pintaCuenta();D.cfg.capital=parseFloat($('aCap').value)||0;D.cfg.simbolo=$('aSim').value.trim()||'XAUUSD';D.cfg.contrato=parseFloat($('aCon').value)||100;D.cfg.pip=parseFloat($('aPip').value)||0.1;D.cfg.imgMax=parseInt($('aImgMax').value,10);D.cfg.imgQ=parseFloat($('aImgQ').value);guardar();toast('Ajustes guardados')};
-  imgAll().then(function(a){var b=a.reduce(function(t,x){return t+x.data.length},0);if($('aUso'))$('aUso').textContent=a.length+' capturas guardadas · '+(b*0.75/1048576).toFixed(1)+' MB en este dispositivo'}).catch(function(){if($('aUso'))$('aUso').textContent='Las capturas no están disponibles en este navegador (modo privado o bloqueado).'});
+  $('aUso').textContent=D.ops.reduce(function(t,o){return t+(o.imgs?o.imgs.length:0)},0)+' capturas guardadas en la nube';
   $('aExp').onclick=function(){imgAll().catch(function(){return []}).then(function(a){var x=JSON.parse(JSON.stringify(D));x.imgs={};a.forEach(function(i){x.imgs[i.id]=i.data});bajar('journal-'+user+'-'+hoyStr()+'.json',JSON.stringify(x),'application/json')})};
   $('aCsv').onclick=function(){var c=[['Fecha','Hora','Simbolo','Tipo','Lotes','Entrada','SL','TP','Salida','Resultado','Setup','Emocion','Siguio plan','Notas']];
     sorted().forEach(function(o){c.push([o.fecha,o.hora,o.sim,o.dir,o.lotes,o.ent,o.sl,o.tp,o.sal,o.pl,o.setup,o.emo,o.plan,o.notas])});
     bajar('journal-'+user+'.csv','﻿'+c.map(function(r){return r.map(function(v){v=v==null?'':String(v);return '"'+v.replace(/"/g,'""')+'"'}).join(',')}).join('\n'),'text/csv')};
   $('aImp').onclick=function(){$('aFile').click()};
   $('aFile').onchange=function(){var f=this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){try{var x=JSON.parse(rd.result);if(!x||!Array.isArray(x.ops))throw 0;
-    if(confirm('Esto reemplaza tus datos actuales por la copia ('+x.ops.length+' operaciones). ¿Continuar?')){var im=x.imgs||{};delete x.imgs;D=Object.assign(nuevoD(),x);guardar();Promise.all(Object.keys(im).map(function(k){return imgPut(k,im[k])})).catch(function(){}).then(function(){render();toast('Copia importada')})}}catch(e){alert('Archivo no válido')}};rd.readAsText(f)};
-  $('aBorrar').onclick=function(){if(confirm('¿Borrar TODAS tus operaciones? No se puede deshacer.')&&confirm('¿Segura/o? Descarga una copia antes si no lo has hecho.')){D.ops=[];D.notas={};guardar();imgAll().then(function(a){return Promise.all(a.map(function(i){return imgDel(i.id)}))}).catch(function(){}).then(function(){render();toast('Datos borrados')})}};
+    if(confirm('Esto reemplaza tus datos actuales por la copia ('+x.ops.length+' operaciones). ¿Continuar?')){var im=x.imgs||{};delete x.imgs;toast('Importando…');
+      reemplazar(Object.assign(nuevoD(),x),im).then(function(){render();toast('Copia importada')}).catch(function(e){alert('No se pudo importar: '+msgErr(e))})}}catch(e){alert('Archivo no válido')}};rd.readAsText(f)};
+  $('aBorrar').onclick=function(){if(confirm('¿Borrar TODAS tus operaciones? No se puede deshacer.')&&confirm('¿Segura/o? Descarga una copia antes si no lo has hecho.')){toast('Borrando…');reemplazar(Object.assign(nuevoD(),{cfg:D.cfg}),{}).then(function(){render();toast('Datos borrados')}).catch(function(e){alert('No se pudo borrar: '+msgErr(e))})}};
+  var rawL=null;try{rawL=localStorage.getItem(PREF+String(user).toLowerCase())}catch(e){}
+  if(rawL&&!esAdmin){$('aLocal').classList.remove('hide');$('aLocal').onclick=subirLocal}
   $('aSalir').onclick=salir;
 }
+function reemplazar(nuevo,imgs){
+  return Promise.all([getDocs(collection(db,'usuarios',uid,'ops')),getDocs(collection(db,'usuarios',uid,'imgs'))]).then(function(r){
+    var dels=[];r[0].forEach(function(d){dels.push(d.ref)});r[1].forEach(function(d){dels.push(d.ref)});
+    return lotes(dels,function(b,ref){b.delete(ref)})}).then(function(){
+    var ks=Object.keys(imgs||{});
+    return lotes(ks,function(b,k){b.set(doc(db,'usuarios',uid,'imgs',k),{data:imgs[k]})})}).then(function(){
+    return lotes(nuevo.ops,function(b,o){b.set(doc(db,'usuarios',uid,'ops',o.id),JSON.parse(JSON.stringify(o)))})}).then(function(){
+    D=nuevo;D.ops=D.ops||[];D.notas=D.notas||{};D.cfg=Object.assign(cfgBase(),D.cfg||{});guardar()})}
+function subirLocal(){
+  var x;try{x=JSON.parse(localStorage.getItem(PREF+String(user).toLowerCase()))}catch(e){}
+  if(!x||!Array.isArray(x.ops)){alert('No hay datos locales válidos');return}
+  if(!confirm('Se subirán '+x.ops.length+' operaciones guardadas en este dispositivo a tu cuenta en la nube. ¿Continuar?'))return;
+  toast('Subiendo…');
+  new Promise(function(ok){try{var r=indexedDB.open('journal-capturas',1);r.onupgradeneeded=function(){r.result.createObjectStore('imgs',{keyPath:'id'})};r.onsuccess=function(){try{var q=r.result.transaction('imgs','readonly').objectStore('imgs').getAll();q.onsuccess=function(){ok(q.result||[])};q.onerror=function(){ok([])}}catch(e){ok([])}};r.onerror=function(){ok([])}}catch(e){ok([])}}).then(function(all){
+    var imgs={};all.filter(function(i){return i.u===String(user).toLowerCase()}).forEach(function(i){imgs[i.id]=i.data});
+    var ids={};D.ops.forEach(function(o){ids[o.id]=1});
+    var nuevas=x.ops.filter(function(o){return !ids[o.id]});
+    var m=Object.assign(nuevoD(),{ops:D.ops.concat(nuevas),cfg:Object.assign({},x.cfg||{},D.cfg),notas:Object.assign({},x.notas||{},D.notas)});
+    var ks=Object.keys(imgs);
+    return lotes(ks,function(b,k){b.set(doc(db,'usuarios',uid,'imgs',k),{data:imgs[k]})}).then(function(){return lotes(nuevas,function(b,o){b.set(doc(db,'usuarios',uid,'ops',o.id),JSON.parse(JSON.stringify(o)))})}).then(function(){D=m;guardar();render();toast('Datos subidos a la nube: '+nuevas.length+' operaciones')})
+  }).catch(function(e){alert('No se pudo subir: '+msgErr(e))})}
 function bajar(n,t,m){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500)}
 
 window.J={ir:function(t){tab=t;render()}};
