@@ -143,6 +143,7 @@ svg text{fill:var(--mut);font-size:11px}
       <div class="tab on" data-t="resumen">Resumen</div>
       <div class="tab" data-t="nueva">+ Operación</div>
       <div class="tab" data-t="historial">Historial</div>
+      <div class="tab" data-t="estrategias">Estrategias</div>
       <div class="tab" data-t="calendario">Calendario</div>
       <div class="tab hide" data-t="usuarios" id="tUsu">Usuarios</div>
       <div class="tab" data-t="ajustes">Ajustes</div>
@@ -154,6 +155,7 @@ svg text{fill:var(--mut);font-size:11px}
   <section id="v-resumen"></section>
   <section id="v-nueva" class="hide"></section>
   <section id="v-historial" class="hide"></section>
+  <section id="v-estrategias" class="hide"></section>
   <section id="v-calendario" class="hide"></section>
   <section id="v-usuarios" class="hide"></section>
   <section id="v-ajustes" class="hide"></section>
@@ -212,10 +214,10 @@ function diarioActivo(){return ALL.diarios.filter(function(d){return d.id===ALL.
 function vista(){
   var d=diarioActivo(),g=ALL.glob||{};
   D={ops:ALL.ops.filter(function(o){return o.jid===ALL.activo}),
-     cfg:{capital:d.capital,contrato:d.contrato,pip:d.pip,simbolo:d.simbolo,cuenta:d.tipo,cuentaNom:d.nombre,reglas:Object.assign(reglasBase(),d.reglas||{}),imgMax:g.imgMax||1200,imgQ:g.imgQ||0.75},
+     cfg:{capital:d.capital,contrato:d.contrato,pip:d.pip,simbolo:d.simbolo,cuenta:d.tipo,cuentaNom:d.nombre,reglas:Object.assign(reglasBase(),d.reglas||{}),estr:d.estr||{},imgMax:g.imgMax||1200,imgQ:g.imgQ||0.75},
      notas:(ALL.notas[ALL.activo]=ALL.notas[ALL.activo]||{})}}
 function refiltrar(){D.ops=ALL.ops.filter(function(o){return o.jid===ALL.activo})}
-function sync(){var d=diarioActivo(),c=D.cfg;d.capital=c.capital;d.contrato=c.contrato;d.pip=c.pip;d.simbolo=c.simbolo;d.tipo=c.cuenta;d.nombre=c.cuentaNom;d.reglas=c.reglas;ALL.glob={imgMax:c.imgMax,imgQ:c.imgQ}}
+function sync(){var d=diarioActivo(),c=D.cfg;d.capital=c.capital;d.contrato=c.contrato;d.pip=c.pip;d.simbolo=c.simbolo;d.tipo=c.cuenta;d.nombre=c.cuentaNom;d.reglas=c.reglas;d.estr=c.estr;ALL.glob={imgMax:c.imgMax,imgQ:c.imgQ}}
 function cargarNube(){
   return Promise.all([getDoc(doc(db,'usuarios',uid,'meta','perfil')),getDocs(collection(db,'usuarios',uid,'ops'))]).then(function(r){
     var m=r[0].exists()?r[0].data():{},ops=[],migrado=false;r[1].forEach(function(d){ops.push(d.data())});
@@ -351,8 +353,8 @@ function nuevoJournalForm(){
 function render(){
   pintaCuenta();
   Array.prototype.forEach.call($('tabs').children,function(el){el.classList.toggle('on',el.getAttribute('data-t')===tab)});
-  ['resumen','nueva','historial','calendario','usuarios','ajustes'].forEach(function(t){$('v-'+t).classList.toggle('hide',t!==tab)});
-  ({resumen:vResumen,nueva:vNueva,historial:vHistorial,calendario:vCalendario,usuarios:vUsuarios,ajustes:vAjustes})[tab]();
+  ['resumen','nueva','historial','estrategias','calendario','usuarios','ajustes'].forEach(function(t){$('v-'+t).classList.toggle('hide',t!==tab)});
+  ({resumen:vResumen,nueva:vNueva,historial:vHistorial,estrategias:vEstrategias,calendario:vCalendario,usuarios:vUsuarios,ajustes:vAjustes})[tab]();
 }
 
 // ====== RESUMEN ======
@@ -459,7 +461,7 @@ function pintaThumbs(){
 }
 function lightbox(src){var d=document.createElement('div');d.className='lb';d.innerHTML='<img alt="captura">';d.firstChild.src=src;d.onclick=function(){d.remove()};document.body.appendChild(d)}
 document.addEventListener('paste',function(e){if(tab!=='nueva'||!e.clipboardData)return;var f=[];Array.prototype.forEach.call(e.clipboardData.items||[],function(it){if(it.kind==='file'&&/^image\//.test(it.type))f.push(it.getAsFile())});if(f.length){e.preventDefault();addFiles(f)}});
-function setups(){var s={};D.ops.forEach(function(o){if(o.setup)s[o.setup]=1});return Object.keys(s)}
+function setups(){var s={};Object.keys(D.cfg.estr||{}).forEach(function(k){s[k]=1});D.ops.forEach(function(o){if(o.setup)s[o.setup]=1});return Object.keys(s)}
 function num(id){var v=$(id).value;return v===''?null:parseFloat(v)}
 function guardarOp(o){
   var f=$('fFecha').value,ent=num('fEnt'),sal=num('fSal'),lotes=num('fLotes'),pl=num('fPL');
@@ -521,6 +523,36 @@ function cerrarM(){$('modal').classList.add('hide')}
 $('modal').onclick=function(e){if(e.target===$('modal'))cerrarM()};
 
 // ====== CALENDARIO ======
+var SIN='Sin estrategia';
+function vEstrategias(){
+  var g={};D.ops.forEach(function(o){var k=o.setup||SIN;(g[k]=g[k]||[]).push(o)});
+  Object.keys(D.cfg.estr).forEach(function(k){if(!g[k])g[k]=[]});
+  var ks=Object.keys(g).sort(function(a,b){if(a===SIN)return 1;if(b===SIN)return -1;return stats(g[b]).tot-stats(g[a]).tot});
+  var h='<div class="card"><h3 style="margin-bottom:4px">Estrategias</h3><p class="mut" style="margin:0 0 10px;font-size:13px">Resultados por estrategia (el campo "Estrategia / setup" de cada operación). Escribe aquí las reglas de cada una para tenerlas a la vista.</p>';
+  if(!ks.length)h+='<div class="empty">Aún no hay operaciones. Crea una estrategia abajo o anota una operación.</div>';
+  else{h+='<div class="tw"><table><thead><tr><th>Estrategia</th><th>Ops</th><th>Acierto</th><th>Resultado</th><th>Factor ben.</th><th>Esperanza</th><th>Gan. media</th><th>Pérd. media</th></tr></thead><tbody>';
+    ks.forEach(function(k){var st=stats(g[k]);
+      h+='<tr><td><b>'+esc(k)+'</b></td><td>'+st.n+'</td><td>'+(st.n?st.wr.toFixed(0)+'%':'-')+'</td><td class="'+cls(st.tot)+'"><b>'+fmt(st.tot)+'</b></td><td>'+(st.n?(st.pf===Infinity?'∞':st.pf.toFixed(2)):'-')+'</td><td class="'+cls(st.tot)+'">'+(st.n?fmt(st.tot/st.n):'-')+'</td><td class="up">'+(st.w?fmt(st.avgW):'-')+'</td><td class="dn">'+(st.l?fmt(st.avgL):'-')+'</td></tr>';
+      if(k!==SIN)h+='<tr><td colspan="8" style="padding-top:0"><textarea class="eDesc" data-k="'+esc(k)+'" rows="2" placeholder="Reglas de esta estrategia: marco de tiempo, condiciones de entrada, SL/TP, cuándo NO operar…" style="width:100%">'+esc((D.cfg.estr[k]||{}).desc||'')+'</textarea></td></tr>'});
+    h+='</tbody></table></div>'}
+  h+='<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><input id="eNueva" placeholder="Nueva estrategia (ej: FVG 1H)" style="flex:1;min-width:200px"><button class="btn" id="eAdd">+ Crear estrategia</button></div></div>';
+  var nombres=Object.keys(g).filter(function(k){return k!==SIN}),sinN=(g[SIN]||[]).length;
+  h+='<div class="card" style="margin-top:14px"><h3 style="margin-bottom:4px">Asignar estrategia a varias operaciones</h3><p class="mut" style="margin:0 0 10px;font-size:13px">Útil para las operaciones importadas de MetaTrader. Hay <b>'+sinN+'</b> sin estrategia.</p>'+
+   '<div class="form"><div><label>Estrategia</label><input id="eAs" list="eLista" placeholder="Elige o escribe"><datalist id="eLista">'+nombres.map(function(k){return '<option value="'+esc(k)+'">'}).join('')+'</datalist></div>'+
+   '<div><label>Desde</label><input type="date" id="eDe"></div><div><label>Hasta</label><input type="date" id="eHa"></div>'+
+   '<div><label>Dirección</label><select id="eDir"><option value="">Compra y venta</option><option value="BUY">Solo compras</option><option value="SELL">Solo ventas</option></select></div>'+
+   '<div class="full"><label style="display:flex;gap:8px;align-items:center;color:var(--tx);font-size:14px"><input type="checkbox" id="eSolo" style="width:auto" checked> Solo las que no tienen estrategia</label></div></div>'+
+   '<div class="err" id="eErr"></div><button class="btn" id="eAplicar" style="margin-top:8px">Asignar</button></div>';
+  $('v-estrategias').innerHTML=h;
+  Array.prototype.forEach.call(document.querySelectorAll('.eDesc'),function(t){t.onchange=function(){var k=t.getAttribute('data-k');D.cfg.estr[k]=Object.assign(D.cfg.estr[k]||{},{desc:t.value});guardar();toast('Guardado')}});
+  $('eAdd').onclick=function(){var n=$('eNueva').value.trim();if(!n)return;if(!D.cfg.estr[n])D.cfg.estr[n]={desc:''};guardar();vEstrategias()};
+  $('eAplicar').onclick=function(){var n=$('eAs').value.trim(),de=$('eDe').value,ha=$('eHa').value,dr=$('eDir').value,solo=$('eSolo').checked;$('eErr').textContent='';
+    if(!n){$('eErr').textContent='Escribe o elige la estrategia';return}
+    var sel=D.ops.filter(function(o){return (!de||o.fecha>=de)&&(!ha||o.fecha<=ha)&&(!dr||o.dir===dr)&&(!solo||!o.setup)});
+    if(!sel.length){$('eErr').textContent='Ninguna operación cumple ese filtro';return}
+    if(!confirm('Se asignará "'+n+'" a '+sel.length+' operaciones. ¿Continuar?'))return;
+    sel.forEach(function(o){o.setup=n});if(!D.cfg.estr[n])D.cfg.estr[n]={desc:''};
+    toast('Guardando…');lotes(sel,function(b,o){b.set(doc(db,'usuarios',uid,'ops',o.id),JSON.parse(JSON.stringify(o)))}).then(function(){guardar();vEstrategias();toast(sel.length+' operaciones actualizadas')}).catch(function(e){alert('No se pudo guardar: '+msgErr(e))})}}
 function vCalendario(){
   var y=calMes.getFullYear(),m=calMes.getMonth(),prim=new Date(y,m,1),dias=new Date(y,m+1,0).getDate(),off=(prim.getDay()+6)%7;
   var porDia={};D.ops.forEach(function(o){(porDia[o.fecha]=porDia[o.fecha]||[]).push(o)});
