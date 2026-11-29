@@ -114,6 +114,7 @@ h3{font-size:14px;margin:10px 0 6px}
     <h3 style="margin-top:0">1. Carga tus datos históricos</h3>
     <div class="drop" id="drop">📂 Toca para elegir el archivo CSV (o arrástralo aquí)<br><small>Se guarda en tu navegador; no se sube a ningún servidor.</small></div>
     <input type="file" id="file" accept=".csv,.txt,.tsv" class="hide">
+    <div id="acad" class="hide"><h3>Datos de la academia</h3><div class="mut" style="margin:-4px 0 8px">Listos para usar, sin cargar archivos.</div><div id="acadL"></div></div>
     <div class="err" id="cErr"></div>
     <p class="mut" style="font-size:13px;margin:10px 0 0">Cómo exportarlo en MetaTrader 5: menú <b>Ver → Símbolos → pestaña Barras</b>, elige <b>XAUUSD</b> y el marco <b>M1</b> (o M5), pulsa <b>Solicitar</b> con las fechas que quieras y luego <b>Exportar barras</b>. También acepta CSV con columnas fecha/hora, apertura, máximo, mínimo, cierre.</p>
     <div id="guardados"></div>
@@ -372,6 +373,27 @@ function cargarArchivo(f){
   rd.onload=function(){try{var d=parseCSV(rd.result);var rec={id:'f'+Date.now().toString(36),nombre:f.name,d:d,creado:Date.now()};
     idbPut(rec).then(function(){abrir(rec,true)}).catch(function(){abrir(rec,true)})}catch(e){$('cErr').textContent=e.message||'No se pudo leer el archivo'}};
   rd.readAsText(f)}
+function nomBonito(a){return a.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ')}
+function cargaAcademia(){
+  if(!/^https?:$/.test(location.protocol))return;
+  var base=new URL('datos/',location.href).href,lista=[];
+  function pinta(){
+    if(!lista.length)return;$('acad').classList.remove('hide');
+    $('acadL').innerHTML=lista.map(function(x,i){return '<div class="bar"><button class="btn" data-ac="'+i+'">Abrir</button><span>'+x.nombre.replace(/</g,'&lt;')+'</span>'+(x.nota?'<span class="mut">'+x.nota.replace(/</g,'&lt;')+'</span>':'')+'</div>'}).join('');
+    Array.prototype.forEach.call($('acadL').querySelectorAll('[data-ac]'),function(bt){bt.onclick=function(){abreAcademia(lista[+bt.getAttribute('data-ac')],bt)}})}
+  fetch(base+'index.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+    var a=Array.isArray(j)?j:(j.archivos||[]);return a.filter(function(x){return x&&x.archivo}).map(function(x){return {archivo:x.archivo,nombre:x.nombre||nomBonito(x.archivo),nota:x.nota||''}})
+  }).catch(function(){return []}).then(function(a){
+    if(a.length){lista=a;pinta();return}
+    var m=location.hostname.match(/^([^.]+)\.github\.io$/),rp=location.pathname.split('/')[1];if(!m||!rp)return;
+    return fetch('https://api.github.com/repos/'+m[1]+'/'+rp+'/contents/datos').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+      lista=j.filter(function(x){return x.type==='file'&&/\.(csv|txt|tsv)$/i.test(x.name)}).map(function(x){return {archivo:x.name,nombre:nomBonito(x.name),nota:x.size?(x.size/1048576).toFixed(1)+' MB':''}});pinta()}).catch(function(){})})}
+function abreAcademia(x,bt){
+  $('cErr').textContent='';var tx0=bt.textContent;bt.disabled=true;bt.textContent='Cargando…';
+  fetch(new URL('datos/'+encodeURIComponent(x.archivo),location.href).href,{cache:'no-cache'}).then(function(r){if(!r.ok)throw new Error('No se encontró el archivo '+x.archivo);return r.text()}).then(function(txt){
+    var d=parseCSV(txt),rec={id:'a_'+x.archivo,nombre:x.nombre,d:d,creado:Date.now()};
+    return idbPut(rec).catch(function(){}).then(function(){abrir(rec,false)})
+  }).catch(function(e){$('cErr').textContent=(e&&e.message)||'No se pudo cargar el archivo'}).then(function(){bt.disabled=false;bt.textContent=tx0})}
 function listaGuardados(){
   idbAll().then(function(all){
     var h='';if(all.length){h='<h3>Datos guardados en este navegador</h3>';
@@ -746,7 +768,7 @@ function enviarJournal(){
   window.__enviar({nombre:nombre,capital:+$('cap').value||5000,ops:ops}).then(function(){c.enviado=true;guardaSes();M.className='msg up';M.textContent='✔ Enviado: '+ops.length+' operaciones. Abre el journal y elige "'+nombre+'" en el selector de cuentas.'})
   .catch(function(e){var m=e&&e.message;M.className='msg dn';M.textContent=m==='NOSESION'?'Primero abre el journal e inicia sesión (en este mismo navegador) y vuelve aquí.':m==='PERFIL'?'Abre el journal una vez para actualizar tu cuenta y vuelve a intentar.':'No se pudo enviar: '+(m||e)}).then(function(){$('bEnv').disabled=false})}
 window.__bt={cuenta:function(){var r=cuentaRes();return r==null?null:fmtCuenta(r)},IND:function(){return IND},cand:function(){return cand},calcFVG:calcFVG,apar:function(){return APAR},dibuja:function(){dibuja()},parseCSV:parseCSV,px:function(){return D[idx][4]},t2l:t2l,l2t:l2t,pt2xy:pt2xy,xy2pt:xy2pt,vis:function(){return vis},parcial:function(p,x){parcial(p,x)},y:function(p){return serie.priceToCoordinate(p)},ses:function(){return ses}};
-listaGuardados();
+listaGuardados();cargaAcademia();
 })();
 </script>
 <script type="module">

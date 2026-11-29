@@ -1,6 +1,6 @@
 // Service worker · Journal Gold Trading Academy
 // Sube el número de VERSION cada vez que publiques una versión nueva de la app.
-var VERSION = 'jgta-v4';
+var VERSION = 'jgta-v5';
 var SHELL = ['./', './index.html', './backtest.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -20,6 +20,11 @@ self.addEventListener('fetch', function (e) {
   var misma = url.origin === self.location.origin;
   var libFirebase = url.host === 'www.gstatic.com' && url.pathname.indexOf('/firebasejs/') === 0;
   if (!misma && !libFirebase) return;
+  // Datos de la academia (CSV): siempre la versión más nueva si hay internet
+  if (misma && url.pathname.indexOf('/datos/') !== -1) {
+    e.respondWith(fetch(req).then(function (r) { if (r && r.ok) { var cp = r.clone(); caches.open(VERSION).then(function (c) { c.put(req, cp); }); } return r; }).catch(function () { return caches.match(req); }));
+    return;
+  }
   // Páginas: primero la red (para recibir actualizaciones), si no hay internet, la copia guardada
   if (req.mode === 'navigate' || (misma && /\.html?$/.test(url.pathname))) {
     e.respondWith(fetch(req).then(function (r) {
