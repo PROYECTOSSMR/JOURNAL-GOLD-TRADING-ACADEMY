@@ -93,7 +93,19 @@ h3{font-size:14px;margin:10px 0 6px}
 #dtb.wide .sep{width:auto;margin:2px 0}
 #dtb.wide input[type=color]{width:100%}
 #dtb button.tg{font-size:11px;font-weight:700;color:var(--gold)}
-</style></head>
+</style><style>
+@media(max-width:700px){
+ #dtbw.wide{width:42px}#dtb.wide{align-items:center;padding:2px 0}
+ #dtb.wide button{width:38px;height:29px;min-height:29px;justify-content:center;padding:0}
+ #dtb.wide button .nm{display:none}#dtb.wide .sep{width:26px}#dtb.wide input[type=color]{width:30px}
+ #dtb button.tg{display:none}
+ #dtb button{height:34px;min-height:34px;width:40px}
+ #chart{height:60vh}
+ .cwrap{gap:2px}
+ #dsel{left:4px;right:4px;flex-wrap:wrap}
+}
+@media(pointer:coarse){#dtb button{height:36px;min-height:36px}}
+</style><style>#cw.dibujando #chart,#cw.dibujando #chart *{touch-action:none!important}</style></head>
 <body>
 <div class="wrap">
   <div class="top"><h1>Backtesting · Gold Trading Academy</h1><span class="mut" id="info"></span><a href="./">← Volver al journal</a></div>
@@ -115,7 +127,7 @@ h3{font-size:14px;margin:10px 0 6px}
           <span class="g" id="dsgC"><input type="color" id="dsCol" title="Color"></span>
           <span class="g" id="dsgW"><select id="dsW" title="Grosor de la línea"><option value="1">Grosor 1</option><option value="1.6">Grosor 2</option><option value="2.5">Grosor 3</option><option value="3.5">Grosor 4</option><option value="5">Grosor 5</option><option value="7">Grosor 6</option></select></span>
           <span class="g" id="dsgS"><select id="dsS" title="Estilo de la línea"><option value="s">━ Sólida</option><option value="d">╌ Guiones</option><option value="p">┄ Puntos</option></select></span>
-          <span class="g" id="dsgO"><select id="dsO" title="Relleno"><option value="0">Sin relleno</option><option value="0.1">Relleno suave</option><option value="0.2">Relleno medio</option><option value="0.35">Relleno fuerte</option></select></span>
+          <span class="g" id="dsgO"><select id="dsO" title="Relleno"><option value="0">Sin relleno</option><option value="0.1">Relleno suave</option><option value="0.15">Relleno normal</option><option value="0.2">Relleno medio</option><option value="0.35">Relleno fuerte</option></select></span>
           <span class="g" id="dsgF"><select id="dsF" title="Tamaño del texto"><option value="11">Texto 11</option><option value="14">Texto 14</option><option value="18">Texto 18</option><option value="24">Texto 24</option><option value="32">Texto 32</option></select></span>
           <button class="btn sec sm" id="dsDup">⧉ Duplicar</button><button class="btn sec sm" id="dsDel">🗑 Eliminar</button></div></div>
         <div class="pop hide" id="popInd"></div><div class="pop hide" id="popApar"></div></div>
@@ -424,7 +436,7 @@ cel.addEventListener('pointerup',sueltaDrag,true);cel.addEventListener('pointerc
 // ====== HERRAMIENTAS DE DIBUJO ======
 var herr='cursor',selD=null,creando=null,dragD=null,dcolor='#e5b94a',cv=$('dcv'),cx=cv.getContext('2d'),sig='';
 var escLibre=true,iman=false,stay=false,lockD=false,hideD=false,PIP=0.1,dw=1.6,dls='s',dfs=14;
-var HERR=[['cursor','⌖','Cursor / seleccionar y mover'],['trend','╱','Línea de tendencia'],['ray','↗','Rayo (continúa hacia la derecha)'],['hline','─','Línea horizontal'],['hray','⇥','Rayo horizontal'],['vline','│','Línea vertical'],['fib','≋','Fibonacci (retroceso)'],['rect','▭','Rectángulo'],['pos','⇅','Posición largo/corto con R:R'],['medir','📏','Regla: precio, pips, % y tiempo'],['texto','T','Texto']],SEPS={cursor:1,vline:1,pos:1,texto:1};
+var HERR=[['cursor','⌖','Cursor / seleccionar y mover'],['trend','╱','Línea de tendencia'],['ray','↗','Rayo (continúa hacia la derecha)'],['hline','─','Línea horizontal'],['hray','⇥','Rayo horizontal'],['vline','│','Línea vertical'],['canal','⫽','Canal paralelo (arrastra el 3.er punto para ensanchar)'],['pitch','⋔','Pitchfork de Andrews (3 puntos)'],['fib','≋','Fibonacci (retroceso)'],['rect','▭','Rectángulo'],['pos','⇅','Posición largo/corto con R:R'],['medir','📏','Regla: precio, pips, % y tiempo'],['texto','T','Texto']],SEPS={cursor:1,pitch:1,pos:1,texto:1};
 var FIBL=[[0,'#8b95a5'],[0.236,'#ef5b5b'],[0.382,'#e5b94a'],[0.5,'#27c281'],[0.618,'#5aa9ff'],[0.786,'#b48cff'],[1,'#8b95a5']];
 function t2l(t){var n=vis.length;if(!n)return 0;if(t<=vis[0])return (t-vis[0])/tfSec;if(t>=vis[n-1])return n-1+(t-vis[n-1])/tfSec;
   var lo=0,hi=n-1;while(lo<hi){var m=(lo+hi+1)>>1;if(vis[m]<=t)lo=m;else hi=m-1}var nx=vis[lo+1]||vis[lo]+tfSec;return lo+(t-vis[lo])/(nx-vis[lo])}
@@ -437,11 +449,18 @@ function snapPt(pt,y){if(!iman||pt.l==null)return pt;var i=Math.round(pt.l);if(i
 function xy2s(x,y){return snapPt(xy2pt(x,y),y)}
 function setPunto(d,i,pt){
   if(d.tipo==='pos'){if(i===0){d.pts[0]={t:pt.t,p:pt.p}}else if(i===1){var e=d.pts[0].p;d.pts[1]={t:pt.t,p:pt.p};d.pts[2]={t:pt.t,p:e-(pt.p-e)/2}}else d.pts[2]={t:d.pts[1].t,p:pt.p}}
+  else if(d.tipo==='canal'){var off=null;if(i!==2&&d.pts[2]&&!(creando&&creando.d===d)){off=d.pts[2].p-lineP(d,d.pts[2].t)}
+    d.pts[i]={t:pt.t,p:pt.p};
+    if(creando&&creando.d===d&&i===1){var dp=pt.p-d.pts[0].p;d.pts[2]={t:d.pts[0].t,p:d.pts[0].p-(Math.abs(dp)*0.6+1.5)}}
+    else if(off!=null)d.pts[2].p=lineP(d,d.pts[2].t)+off}
+  else if(d.tipo==='pitch'){d.pts[i]={t:pt.t,p:pt.p};
+    if(creando&&creando.d===d&&i===1){var dq=pt.p-d.pts[0].p,sg=dq>=0?1:-1;d.pts[2]={t:pt.t,p:pt.p-sg*(Math.abs(dq)*1.2+1)}}}
   else d.pts[i]={t:pt.t,p:pt.p}}
+function lineP(d,tt){var l0=t2l(d.pts[0].t),l1=t2l(d.pts[1].t),k=(l1-l0)||1e-9;return d.pts[0].p+(d.pts[1].p-d.pts[0].p)*(t2l(tt)-l0)/k}
 function xDe(e){return e.clientX-$('chart').getBoundingClientRect().left}
 function colA(c,a){var n=parseInt(c.slice(1),16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')'}
-var NOM={cursor:'Cursor',trend:'Tendencia',ray:'Rayo',hline:'Horizontal',hray:'Rayo horiz.',vline:'Vertical',fib:'Fibonacci',rect:'Rectángulo',pos:'Posición',medir:'Regla',texto:'Texto'},ancho=true;try{ancho=localStorage.getItem('bt-dnames')!=='0'}catch(e){}
-function pintaBarra(){var h='<button id="dTog" class="tg" title="Mostrar u ocultar los nombres de las herramientas">'+(ancho?'« Ocultar':'»')+'</button>';$('dtb').className=ancho?'wide':'';$('dtbw').className=ancho?'wide':'';HERR.forEach(function(x){h+='<button data-h="'+x[0]+'" title="'+x[2]+'" class="'+(herr===x[0]?'on':'')+'"><span class="ic">'+x[1]+'</span><span class="nm">'+NOM[x[0]]+'</span></button>'+(SEPS[x[0]]?'<div class="sep"></div>':'')});
+var NOM={cursor:'Cursor',trend:'Tendencia',ray:'Rayo',hline:'Horizontal',hray:'Rayo horiz.',vline:'Vertical',canal:'Canal',pitch:'Pitchfork',fib:'Fibonacci',rect:'Rectángulo',pos:'Posición',medir:'Regla',texto:'Texto'},ancho=true;try{ancho=localStorage.getItem('bt-dnames')!=='0'}catch(e){}
+function pintaBarra(){var h='<button id="dTog" class="tg" title="Mostrar u ocultar los nombres de las herramientas">'+(ancho?'« Ocultar':'»')+'</button>';$('dtb').className=ancho?'wide':'';$('cw').classList.toggle('dibujando',herr!=='cursor');$('dtbw').className=ancho?'wide':'';HERR.forEach(function(x){h+='<button data-h="'+x[0]+'" title="'+x[2]+'" class="'+(herr===x[0]?'on':'')+'"><span class="ic">'+x[1]+'</span><span class="nm">'+NOM[x[0]]+'</span></button>'+(SEPS[x[0]]?'<div class="sep"></div>':'')});
   h+='<button id="dMag" title="Imán: pega los puntos al máximo, mínimo, apertura o cierre de la vela" class="'+(iman?'on':'')+'"><span class="ic">🧲</span><span class="nm">Imán</span></button>'+
    '<button id="dStay" title="Mantener la herramienta activa después de dibujar" class="'+(stay?'on':'')+'"><span class="ic">📌</span><span class="nm">Mantener</span></button>'+
    '<button id="dLock" title="Bloquear dibujos (no se pueden mover)" class="'+(lockD?'on':'')+'"><span class="ic">'+(lockD?'🔒':'🔓')+'</span><span class="nm">'+(lockD?'Bloqueado':'Bloquear')+'</span></button>'+
@@ -455,7 +474,7 @@ function pintaBarra(){var h='<button id="dTog" class="tg" title="Mostrar u ocult
   $('dDel').onclick=function(){borraSel()};
   $('dClr').onclick=function(){if(ses.dib.length&&confirm('¿Borrar todos los dibujos de esta sesión?')){ses.dib=[];selD=null;dver++;guardaSes()}}}
 function syncDsel(){var d=dSel();if(!d)return;var t=d.tipo,show=function(id,v){$(id).style.display=v?'':'none'};
-  show('dsgC',t!=='pos'&&t!=='medir');show('dsgW',t!=='texto');show('dsgS',t!=='texto'&&t!=='pos'&&t!=='medir');show('dsgO',t==='rect');show('dsgF',t==='texto');
+  show('dsgC',t!=='pos'&&t!=='medir');show('dsgW',t!=='texto');show('dsgS',t!=='texto'&&t!=='pos'&&t!=='medir');show('dsgO',t==='rect'||t==='canal'||t==='pitch');show('dsgF',t==='texto');
   $('dsCol').value=d.color||'#e5b94a';$('dsW').value=String(d.w||1.6);$('dsS').value=d.ls||'s';$('dsO').value=String(d.op!=null?d.op:0.15);$('dsF').value=String(d.fs||14)}
 function cambiaProp(k,v){var d=dSel();if(!d)return;d[k]=v;if(k==='color')dcolor=v;if(k==='w')dw=v;if(k==='ls')dls=v;if(k==='fs')dfs=v;dver++;guardaSes()}
 function dSel(){return ses&&ses.dib.filter(function(d){return d.id===selD})[0]}
@@ -487,6 +506,13 @@ function pinta(d,pw,ph){
   else if(d.tipo==='texto'){cx.font='bold '+(d.fs||14)+'px system-ui,sans-serif';cx.fillText(d.texto||'',a.x,a.y)}
   else if(d.tipo==='ray'){var dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,k=6000/L;lineD(a,{x:a.x+dx*k,y:a.y+dy*k})}
   else if(d.tipo==='hray'){lineD({x:a.x,y:a.y},{x:pw,y:a.y});cx.fillText(d.pts[0].p.toFixed(2),pw-58,a.y-4)}
+  else if(d.tipo==='canal'){var c2=P[2],yl=a.y+(b.y-a.y)*((c2.x-a.x)/((b.x-a.x)||1e-9)),o=c2.y-yl,a2={x:a.x,y:a.y+o},b2={x:b.x,y:b.y+o};
+    cx.fillStyle=colA(c,d.op!=null?d.op:.15);cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.lineTo(b2.x,b2.y);cx.lineTo(a2.x,a2.y);cx.closePath();cx.fill();
+    lineD(a,b);lineD(a2,b2);cx.save();cx.globalAlpha=.55;cx.setLineDash([5,4]);lineD({x:a.x,y:a.y+o/2},{x:b.x,y:b.y+o/2});cx.restore()}
+  else if(d.tipo==='pitch'){var p1=P[1],p2=P[2],M={x:(p1.x+p2.x)/2,y:(p1.y+p2.y)/2},vx=M.x-a.x,vy=M.y-a.y,L=Math.hypot(vx,vy)||1,k=6000/L;
+    cx.fillStyle=colA(c,d.op!=null?d.op:.1);cx.beginPath();cx.moveTo(p1.x,p1.y);cx.lineTo(p1.x+vx*k,p1.y+vy*k);cx.lineTo(p2.x+vx*k,p2.y+vy*k);cx.lineTo(p2.x,p2.y);cx.closePath();cx.fill();
+    lineD(a,{x:a.x+vx*k,y:a.y+vy*k});lineD(p1,{x:p1.x+vx*k,y:p1.y+vy*k});lineD(p2,{x:p2.x+vx*k,y:p2.y+vy*k});
+    cx.save();cx.globalAlpha=.6;cx.setLineDash([5,4]);lineD(p1,p2);lineD(a,p1);lineD(a,p2);cx.restore()}
   else if(d.tipo==='pos'){var e=d.pts[0].p,tp=d.pts[1].p,sl=d.pts[2].p,yE=a.y,yT=b.y,yS=P[2].y,x1=Math.min(a.x,b.x),w=Math.max(Math.abs(b.x-a.x),2),rew=Math.abs(tp-e),ris=Math.abs(e-sl),lots=+$('lots').value||0,largo=tp>=e;
     cx.fillStyle='rgba(39,194,129,.20)';cx.fillRect(x1,Math.min(yE,yT),w,Math.abs(yT-yE));cx.fillStyle='rgba(239,91,91,.20)';cx.fillRect(x1,Math.min(yE,yS),w,Math.abs(yS-yE));
     cx.strokeStyle='#27c281';cx.lineWidth=1.2;cx.strokeRect(x1,Math.min(yE,yT),w,Math.abs(yT-yE));cx.strokeStyle='#ef5b5b';cx.strokeRect(x1,Math.min(yE,yS),w,Math.abs(yS-yE));
@@ -501,10 +527,12 @@ function pintaCuenta(m){if(!APAR.cuenta||!cand.length)return;var r=cuentaRes();i
   var col=APAR.cMod==='fijo'?APAR.cBg:((APAR.estilo==='linea'||lc.close>=lc.open)?APAR.up:APAR.dn),sz=APAR.cSz||11,x=m.pw+1,w=m.w-m.pw-2,hh=sz+6,yy=y+11;if(w<30)return;if(yy+hh>m.ph)yy=y-11-hh;
   cx.fillStyle=col;cx.fillRect(x,yy,w,hh);cx.fillStyle=APAR.cTx||'#fff';cx.font='bold '+sz+'px system-ui,sans-serif';cx.textAlign='center';cx.fillText(fmtCuenta(r),x+w/2,yy+sz+1);cx.textAlign='left'}
 function pintaHUD(m){if(!APAR.hud||!ses||!ses.pos.length)return;var fl=flotante(),eq=ses.bal+fl,col=fl>=0?'#27c281':'#ef5b5b';
-  var l1='Saldo '+fmt(ses.bal)+'   ·   Equidad '+fmt(eq),l2='P/L flotante '+(fl>=0?'+':'')+fmt(fl)+'  ('+ses.pos.length+(ses.pos.length===1?' operación':' operaciones')+')';
-  cx.font='bold 12px system-ui,sans-serif';var w=Math.max(cx.measureText(l1).width,cx.measureText(l2).width)+20;
-  cx.fillStyle='rgba(14,17,22,.78)';cx.fillRect(8,8,w,46);cx.strokeStyle=col;cx.lineWidth=1.2;cx.setLineDash([]);cx.strokeRect(8,8,w,46);
-  cx.fillStyle='#e8ecf1';cx.fillText(l1,18,26);cx.fillStyle=col;cx.fillText(l2,18,44)}
+  var l1='Saldo '+fmt(ses.bal)+'   ·   Equidad '+fmt(eq),l2='P/L flotante '+(fl>=0?'+':'')+fmt(fl)+'  ('+ses.pos.length+(ses.pos.length===1?' operación':' operaciones')+')',l3=null;
+  var rie=0,obj=0,nS=0,nT=0;ses.pos.forEach(function(p){if(p.sl!=null){rie+=Math.abs(p.ent-p.sl)*p.lots*CONTRATO;nS++}if(p.tp!=null){obj+=Math.abs(p.tp-p.ent)*p.lots*CONTRATO;nT++}});
+  if(nS||nT){l3=(nS?'Riesgo '+fmt(rie):'Sin SL')+'   ·   '+(nT?'Objetivo '+fmt(obj):'Sin TP')+(nS&&nT&&rie>0?'   ·   R:R 1:'+(obj/rie).toFixed(2):'')}
+  cx.font='bold 12px system-ui,sans-serif';var w=Math.max(cx.measureText(l1).width,cx.measureText(l2).width,l3?cx.measureText(l3).width:0)+20,hh=l3?64:46;
+  cx.fillStyle='rgba(14,17,22,.78)';cx.fillRect(8,8,w,hh);cx.strokeStyle=col;cx.lineWidth=1.2;cx.setLineDash([]);cx.strokeRect(8,8,w,hh);
+  cx.fillStyle='#e8ecf1';cx.fillText(l1,18,26);cx.fillStyle=col;cx.fillText(l2,18,44);if(l3){cx.fillStyle='#e5b94a';cx.fillText(l3,18,62)}}
 function dibuja(){
   var m=plotWH(),dpr=window.devicePixelRatio||1;
   if(cv.width!==Math.round(m.w*dpr)||cv.height!==Math.round(m.h*dpr)){cv.width=Math.round(m.w*dpr);cv.height=Math.round(m.h*dpr);cv.style.width=m.w+'px';cv.style.height=m.h+'px'}
@@ -528,6 +556,10 @@ function golpe(d,x,y){var P=d.pts.map(pt2xy),a=P[0],b=P[1],q={x:x,y:y};if(P.some
     return x>=x1-6&&x<=x2+6&&y>=Math.min.apply(null,ys)-6&&y<=Math.max.apply(null,ys)+6}
   if(d.tipo==='ray'){var dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1,k=6000/L;return dSeg(q,a,{x:a.x+dx*k,y:a.y+dy*k})<7}
   if(d.tipo==='hray')return Math.abs(y-a.y)<7&&x>=a.x-6;
+  if(d.tipo==='canal'){var c2=P[2],yl=a.y+(b.y-a.y)*((c2.x-a.x)/((b.x-a.x)||1e-9)),o=c2.y-yl;if(dSeg(q,a,b)<7||dSeg(q,{x:a.x,y:a.y+o},{x:b.x,y:b.y+o})<7)return true;
+    var x1=Math.min(a.x,b.x),x2=Math.max(a.x,b.x);if(x<x1||x>x2)return false;var yy=a.y+(b.y-a.y)*((x-a.x)/((b.x-a.x)||1e-9));return (y-yy)*(y-yy-o)<=0}
+  if(d.tipo==='pitch'){var p1=P[1],p2=P[2],M={x:(p1.x+p2.x)/2,y:(p1.y+p2.y)/2},vx=M.x-a.x,vy=M.y-a.y,L=Math.hypot(vx,vy)||1,k=6000/L;
+    return [a,p1,p2].some(function(s){return dSeg(q,s,{x:s.x+vx*k,y:s.y+vy*k})<7})||dSeg(q,p1,p2)<7}
   if(d.tipo==='pos'){var x1=Math.min(a.x,b.x),x2=Math.max(a.x,b.x),ya=[a.y,b.y,P[2].y];return x>=x1-6&&x<=x2+6&&y>=Math.min.apply(null,ya)-6&&y<=Math.max.apply(null,ya)+6}
   if(d.tipo==='texto'){var fs=d.fs||14;cx.font='bold '+fs+'px system-ui,sans-serif';var w=cx.measureText(d.texto||'').width;return x>=a.x-4&&x<=a.x+w+4&&y>=a.y-fs-2&&y<=a.y+5}
   return false}
@@ -542,7 +574,7 @@ cel.addEventListener('pointerdown',function(e){
     var d={id:'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,4),tipo:herr,pts:[{t:pt.t,p:pt.p}],color:dcolor,w:dw,ls:dls,fs:dfs};
     if(herr==='texto'){var tx=prompt('Texto');if(!tx){return}d.texto=tx;ses.dib.push(d);creando={d:d};finCrear();return}
     if(herr==='hline'||herr==='vline'||herr==='hray'){ses.dib.push(d);creando={d:d};finCrear();return}
-    d.pts.push({t:pt.t,p:pt.p});if(herr==='pos')d.pts.push({t:pt.t,p:pt.p});ses.dib.push(d);creando={d:d,x0:x,y0:y};chart.applyOptions({handleScroll:false,handleScale:false});
+    d.pts.push({t:pt.t,p:pt.p});if(herr==='pos'||herr==='canal'||herr==='pitch')d.pts.push({t:pt.t,p:pt.p});ses.dib.push(d);creando={d:d,x0:x,y0:y};chart.applyOptions({handleScroll:false,handleScale:false});
     try{cel.setPointerCapture(e.pointerId)}catch(z){}dver++;return}
   if(lineaCerca(y))return;
   var h=(lockD||hideD)?null:buscaD(x,y);
