@@ -75,7 +75,25 @@ th{color:var(--mut);font-weight:500}
 .pie{text-align:center;color:var(--mut);font-size:12px;padding:14px}
 h3{font-size:14px;margin:10px 0 6px}
 </style>
-</head>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e1116">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gold Journal">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>#tip{position:fixed;z-index:100000;background:#000e;color:#fff;border:1px solid #e5b94a;border-radius:6px;padding:5px 9px;font:600 12px system-ui,sans-serif;pointer-events:none;display:none;max-width:260px;box-shadow:0 4px 12px #0008}</style>
+<style>#repBan{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:20;background:#e5b94a;color:#111;font:600 13px system-ui,sans-serif;padding:7px 14px;border-radius:18px;box-shadow:0 4px 14px #0008}#repBan.hide{display:none}#repBan u{cursor:pointer;margin-left:6px}#cw.repSel #chart{cursor:crosshair}</style><style>
+#dtbw.wide{width:132px}#dtb.wide{align-items:stretch;padding:2px 3px}
+#dtb.wide button{height:25px;min-height:25px;width:100%;display:flex;align-items:center;gap:8px;padding:0 6px;text-align:left;font-size:15px}
+#dtb button .ic{width:20px;text-align:center;flex:none}
+#dtb button .nm{display:none;font:600 12px system-ui,sans-serif;white-space:nowrap}
+#dtb.wide button .nm{display:inline}
+#dtb.wide .sep{width:auto;margin:2px 0}
+#dtb.wide input[type=color]{width:100%}
+#dtb button.tg{font-size:11px;font-weight:700;color:var(--gold)}
+</style></head>
 <body>
 <div class="wrap">
   <div class="top"><h1>Backtesting · Gold Trading Academy</h1><span class="mut" id="info"></span><a href="./">← Volver al journal</a></div>
@@ -93,7 +111,7 @@ h3{font-size:14px;margin:10px 0 6px}
     <div class="layout">
       <div class="card" id="chartCard" style="position:relative">
         <div class="bar" style="justify-content:space-between"><div class="bar" id="tfBar" style="margin:0"></div><div class="bar" style="margin:0"><button class="btn sec sm" id="bEsc" title="Escala libre: arrastra el gráfico hacia arriba, abajo, izquierda o derecha. Apagada = el eje de precios se ajusta solo.">⇕ Escala libre</button><button class="btn sec sm" id="bFit" title="Ajustar la escala al precio y volver a la última vela">⟲ Ajustar</button><button class="btn sec sm" id="bInd">ƒx Indicadores</button><button class="btn sec sm" id="bApar" title="Apariencia del gráfico y de las velas">⚙ Apariencia</button><button class="btn sec sm" id="bPan">⇥ Ocultar panel</button><button class="btn sec sm" id="bFs">⛶ Pantalla completa</button></div></div>
-        <div class="cwrap"><div id="dtbw"><div id="dtb"></div></div><div id="cw"><div id="chart"></div><canvas id="dcv"></canvas><div id="dsel" class="hide">
+        <div class="cwrap"><div id="dtbw"><div id="dtb"></div></div><div id="cw"><div id="chart"></div><div id="repBan" class="hide">⏪ Haz clic en la vela donde quieres que empiece el replay · <u id="repX">cancelar</u></div><canvas id="dcv"></canvas><div id="dsel" class="hide">
           <span class="g" id="dsgC"><input type="color" id="dsCol" title="Color"></span>
           <span class="g" id="dsgW"><select id="dsW" title="Grosor de la línea"><option value="1">Grosor 1</option><option value="1.6">Grosor 2</option><option value="2.5">Grosor 3</option><option value="3.5">Grosor 4</option><option value="5">Grosor 5</option><option value="7">Grosor 6</option></select></span>
           <span class="g" id="dsgS"><select id="dsS" title="Estilo de la línea"><option value="s">━ Sólida</option><option value="d">╌ Guiones</option><option value="p">┄ Puntos</option></select></span>
@@ -102,7 +120,7 @@ h3{font-size:14px;margin:10px 0 6px}
           <button class="btn sec sm" id="dsDup">⧉ Duplicar</button><button class="btn sec sm" id="dsDel">🗑 Eliminar</button></div></div>
         <div class="pop hide" id="popInd"></div><div class="pop hide" id="popApar"></div></div>
         <div class="bar" style="margin-top:8px">
-          <button class="btn" id="bPlay">▶ Reproducir</button>
+          <button class="btn sec" id="bRep" title="Replay: haz clic en una vela del gráfico y el replay empieza desde ahí (se oculta todo lo posterior)">⏪ Replay</button><button class="btn" id="bPlay">▶ Reproducir</button>
           <button class="btn sec" id="bStep">+1 vela</button>
           <button class="btn sec" id="bStepTf">Siguiente vela del marco</button>
           <button class="btn buy sm mini" id="bBuy2">Comprar</button><button class="btn sell sm mini" id="bSell2">Vender</button>
@@ -333,7 +351,7 @@ function abrir2(rec,reinicio){
   $('info').textContent=rec.nombre+' · '+fechaTxt(D[0][0])+' → '+fechaTxt(D[D.length-1][0]);
   if(!chart){
     chart=LightweightCharts.createChart($('chart'),{layout:{background:{color:'#171b22'},textColor:'#8b95a5'},grid:{vertLines:{color:'#232a34'},horzLines:{color:'#232a34'}},timeScale:{timeVisible:true,secondsVisible:false,borderColor:'#2a313c',fixLeftEdge:false,fixRightEdge:false,rightOffset:12,shiftVisibleRangeOnNewBar:true},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{axisPressedMouseMove:true,mouseWheel:true,pinch:true},kineticScroll:{mouse:false,touch:true},rightPriceScale:{borderColor:'#2a313c'},crosshair:{mode:0}});
-    serie=null;crearSerie();aplicaApar();
+    serie=null;crearSerie();aplicaApar();chart.subscribeClick(repClick);
     new ResizeObserver(function(){chart.applyOptions({width:$('chart').clientWidth,height:$('chart').clientHeight})}).observe($('chart'))}
   pintaSelSes();barraTf();aplicaInd();repintar();chart.timeScale().scrollToRealTime();pintaRango();pintaTodo()}
 
@@ -422,15 +440,16 @@ function setPunto(d,i,pt){
   else d.pts[i]={t:pt.t,p:pt.p}}
 function xDe(e){return e.clientX-$('chart').getBoundingClientRect().left}
 function colA(c,a){var n=parseInt(c.slice(1),16);return 'rgba('+(n>>16&255)+','+(n>>8&255)+','+(n&255)+','+a+')'}
-function pintaBarra(){var h='';HERR.forEach(function(x){h+='<button data-h="'+x[0]+'" title="'+x[2]+'" class="'+(herr===x[0]?'on':'')+'">'+x[1]+'</button>'+(SEPS[x[0]]?'<div class="sep"></div>':'')});
-  h+='<button id="dMag" title="Imán: pega los puntos al máximo, mínimo, apertura o cierre de la vela" class="'+(iman?'on':'')+'">🧲</button>'+
-   '<button id="dStay" title="Mantener la herramienta activa después de dibujar" class="'+(stay?'on':'')+'">📌</button>'+
-   '<button id="dLock" title="Bloquear dibujos (no se pueden mover)" class="'+(lockD?'on':'')+'">'+(lockD?'🔒':'🔓')+'</button>'+
-   '<button id="dEye" title="Ocultar / mostrar todos los dibujos" class="'+(hideD?'on':'')+'">'+(hideD?'🙈':'👁')+'</button><div class="sep"></div>'+
-   '<input type="color" id="dcol" value="'+dcolor+'" title="Color del dibujo"><div class="sep"></div><button id="dDel" title="Borrar el dibujo seleccionado (Supr)">🗑</button><button id="dClr" title="Borrar todos los dibujos" style="font-size:10px">Todo</button>';
+var NOM={cursor:'Cursor',trend:'Tendencia',ray:'Rayo',hline:'Horizontal',hray:'Rayo horiz.',vline:'Vertical',fib:'Fibonacci',rect:'Rectángulo',pos:'Posición',medir:'Regla',texto:'Texto'},ancho=true;try{ancho=localStorage.getItem('bt-dnames')!=='0'}catch(e){}
+function pintaBarra(){var h='<button id="dTog" class="tg" title="Mostrar u ocultar los nombres de las herramientas">'+(ancho?'« Ocultar':'»')+'</button>';$('dtb').className=ancho?'wide':'';$('dtbw').className=ancho?'wide':'';HERR.forEach(function(x){h+='<button data-h="'+x[0]+'" title="'+x[2]+'" class="'+(herr===x[0]?'on':'')+'"><span class="ic">'+x[1]+'</span><span class="nm">'+NOM[x[0]]+'</span></button>'+(SEPS[x[0]]?'<div class="sep"></div>':'')});
+  h+='<button id="dMag" title="Imán: pega los puntos al máximo, mínimo, apertura o cierre de la vela" class="'+(iman?'on':'')+'"><span class="ic">🧲</span><span class="nm">Imán</span></button>'+
+   '<button id="dStay" title="Mantener la herramienta activa después de dibujar" class="'+(stay?'on':'')+'"><span class="ic">📌</span><span class="nm">Mantener</span></button>'+
+   '<button id="dLock" title="Bloquear dibujos (no se pueden mover)" class="'+(lockD?'on':'')+'"><span class="ic">'+(lockD?'🔒':'🔓')+'</span><span class="nm">'+(lockD?'Bloqueado':'Bloquear')+'</span></button>'+
+   '<button id="dEye" title="Ocultar / mostrar todos los dibujos" class="'+(hideD?'on':'')+'"><span class="ic">'+(hideD?'🙈':'👁')+'</span><span class="nm">'+(hideD?'Mostrar':'Ocultar')+'</span></button><div class="sep"></div>'+
+   '<input type="color" id="dcol" value="'+dcolor+'" title="Color del dibujo"><div class="sep"></div><button id="dDel" title="Borrar el dibujo seleccionado (Supr)"><span class="ic">🗑</span><span class="nm">Borrar</span></button><button id="dClr" title="Borrar todos los dibujos"><span class="ic">🧹</span><span class="nm">Borrar todo</span></button>';
   $('dtb').innerHTML=h;
   Array.prototype.forEach.call($('dtb').querySelectorAll('[data-h]'),function(b){b.onclick=function(){cancelaCrear();herr=b.getAttribute('data-h');selD=null;dver++;pintaBarra()}});
-  $('dMag').onclick=function(){iman=!iman;pintaBarra()};$('dStay').onclick=function(){stay=!stay;pintaBarra()};
+  $('dTog').onclick=function(){ancho=!ancho;try{localStorage.setItem('bt-dnames',ancho?'1':'0')}catch(e){}pintaBarra();window.dispatchEvent(new Event('resize'))};$('dMag').onclick=function(){iman=!iman;pintaBarra()};$('dStay').onclick=function(){stay=!stay;pintaBarra()};
   $('dLock').onclick=function(){lockD=!lockD;if(lockD)selD=null;pintaBarra();dver++};$('dEye').onclick=function(){hideD=!hideD;if(hideD)selD=null;pintaBarra();dver++};
   $('dcol').oninput=function(){dcolor=this.value;var d=dSel();if(d){d.color=dcolor;dver++;guardaSes()}};
   $('dDel').onclick=function(){borraSel()};
@@ -659,6 +678,20 @@ function aplicaEsc(){$('bEsc').classList.toggle('on',escLibre);$('bEsc').style.o
 function vigilaPrecio(){if(!escLibre||!serie||!cand.length)return;var y=serie.priceToCoordinate(cand[cand.length-1].close),h=$('chart').clientHeight;if(y==null||y<10||y>h-34)refit()}
 $('bEsc').onclick=function(){escLibre=!escLibre;aplicaEsc()};
 $('bFit').onclick=function(){refit();chart.timeScale().scrollToRealTime()};
+var repSel=false;
+function repClick(p){if(!repSel||!p||p.time==null)return;var tt=typeof p.time==='number'?p.time:null;if(tt==null)return;
+  var lo=0,hi=D.length-1;while(lo<hi){var m=(lo+hi)>>1;if(D[m][0]<tt)lo=m+1;else hi=m}
+  var ni=Math.max(limIni(),Math.min(lo,limFin()));
+  if(ni>idx){alert('Elige una vela que ya esté visible (el futuro está oculto).');return}
+  var hay=ses&&((ses.cerr&&ses.cerr.length)||(ses.pos&&ses.pos.length)||(ses.pend&&ses.pend.length));
+  if(hay&&!confirm('Para empezar el replay desde esa vela se reinicia la sesión (se borran las operaciones de este backtest; los dibujos se conservan). ¿Continuar?'))return;
+  repOff();parar();var d0=ses.desde,h0=ses.hasta,dib=ses.dib;ses=nuevaSesion();ses.desde=d0;ses.hasta=h0;ses.dib=dib||[];sesActual().ses=ses;idx=ni;
+  repintar();pintaRango();guardaSes();pintaSelSes();pintaTodo();chart.timeScale().scrollToRealTime()}
+function repOff(){repSel=false;$('bRep').classList.remove('on');$('repBan').classList.add('hide');$('cw').classList.remove('repSel')}
+$('bRep').onclick=function(){if(repSel){repOff();return}if(!D)return;parar();repSel=true;$('bRep').classList.add('on');$('repBan').classList.remove('hide');$('cw').classList.add('repSel')};
+$('repX').onclick=repOff;
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&repSel)repOff()});
+
 // ====== pantalla completa y panel ======
 function setFS(on){var el=$('vApp');el.classList.toggle('fs',on);
   if(on){if(el.requestFullscreen)el.requestFullscreen().catch(function(){})}else if(document.fullscreenElement)document.exitFullscreen().catch(function(){});
@@ -705,6 +738,29 @@ window.__enviar=async function(info){
   await setDoc(ref,JSON.parse(JSON.stringify(Object.assign({},m,{diarios:m.diarios.concat([d]),notas:notas}))));
   return jid};
 }catch(e){}
+</script>
+<div id="tip"></div>
+<script>
+(function(){var tp=document.getElementById('tip'),cur=null;
+ function pos(e){var x=e.clientX+14,y=e.clientY+14,w=tp.offsetWidth,h=tp.offsetHeight;if(x+w>innerWidth-4)x=innerWidth-w-4;if(y+h>innerHeight-4)y=e.clientY-h-10;tp.style.left=x+'px';tp.style.top=y+'px'}
+ document.addEventListener('mouseover',function(e){var el=e.target.closest&&e.target.closest('[title],[data-tip]');if(!el)return;
+  if(el.hasAttribute('title')){el.setAttribute('data-tip',el.getAttribute('title'));el.removeAttribute('title')}
+  var s=el.getAttribute('data-tip');if(!s)return;cur=el;tp.textContent=s;tp.style.display='block';pos(e)});
+ document.addEventListener('mousemove',function(e){if(cur&&tp.style.display==='block')pos(e)});
+ document.addEventListener('mouseout',function(e){if(cur&&!(e.relatedTarget&&cur.contains(e.relatedTarget))){tp.style.display='none';cur=null}});
+ document.addEventListener('mousedown',function(){tp.style.display='none'});
+})();
+</script>
+<button id="pwaBtn" style="display:none;position:fixed;right:14px;bottom:14px;z-index:99999;background:#e5b94a;color:#111;border:0;border-radius:22px;padding:10px 16px;font:600 13px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.45);cursor:pointer">📲 Instalar app</button>
+<script>
+(function(){
+ if(!/^https?:$/.test(location.protocol))return;
+ if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){})})}
+ var ev=null,b=document.getElementById('pwaBtn');
+ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e;b.style.display='block'});
+ b.onclick=function(){if(!ev)return;ev.prompt();ev.userChoice.then(function(){ev=null;b.style.display='none'})};
+ window.addEventListener('appinstalled',function(){b.style.display='none'});
+})();
 </script>
 </body>
 </html>

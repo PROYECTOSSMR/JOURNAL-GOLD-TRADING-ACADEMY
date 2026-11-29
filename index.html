@@ -108,6 +108,14 @@ svg text{fill:var(--mut);font-size:11px}
 .lb img{max-width:100%;max-height:100%;border-radius:8px}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--gold);color:#1a1405;padding:10px 16px;border-radius:10px;font-weight:700;z-index:99}
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e1116">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gold Journal">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
 
@@ -739,6 +747,17 @@ function subirLocal(){
 function bajar(n,t,m){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500)}
 
 window.J={ir:function(t){tab=t;render()}};
+})();
+</script>
+<button id="pwaBtn" style="display:none;position:fixed;right:14px;bottom:14px;z-index:99999;background:#e5b94a;color:#111;border:0;border-radius:22px;padding:10px 16px;font:600 13px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.45);cursor:pointer">📲 Instalar app</button>
+<script>
+(function(){
+ if(!/^https?:$/.test(location.protocol))return;
+ if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){})})}
+ var ev=null,b=document.getElementById('pwaBtn');
+ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e;b.style.display='block'});
+ b.onclick=function(){if(!ev)return;ev.prompt();ev.userChoice.then(function(){ev=null;b.style.display='none'})};
+ window.addEventListener('appinstalled',function(){b.style.display='none'});
 })();
 </script>
 </body>
