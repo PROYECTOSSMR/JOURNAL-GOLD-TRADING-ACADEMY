@@ -80,6 +80,12 @@ svg text{fill:var(--mut);font-size:11px}
 .pie{text-align:center;font-size:12px;color:var(--mut);padding:18px 8px}
 #login .pie{position:absolute;left:0;right:0;bottom:0;z-index:1}
 @media(max-width:600px){#login .marca{justify-content:space-between;padding:36px 8px 70px}}
+.arow{display:grid;grid-template-columns:54px minmax(60px,1fr) 78px 118px;gap:8px;align-items:center;padding:4px 0;font-size:13px}
+.arow .ab{height:14px;background:var(--card2);border-radius:99px;overflow:hidden;position:relative}
+.arow .ab i{position:absolute;top:0;bottom:0;border-radius:99px}
+.arow .an{color:var(--mut);font-size:12px;text-align:right}.arow .av{text-align:right;font-weight:600}
+.ins{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:14px}
+.ins div{background:var(--card2);border-radius:10px;padding:10px}.ins small{display:block;color:var(--mut)}
 .barra{height:10px;border-radius:99px;background:var(--card2);overflow:hidden;margin:6px 0 4px}
 .barra i{display:block;height:100%;border-radius:99px;background:var(--up)}
 .barra.warn i{background:var(--gold)}.barra.bad i{background:var(--dn)}
@@ -143,6 +149,7 @@ svg text{fill:var(--mut);font-size:11px}
       <div class="tab on" data-t="resumen">Resumen</div>
       <div class="tab" data-t="nueva">+ Operación</div>
       <div class="tab" data-t="historial">Historial</div>
+      <div class="tab" data-t="analisis">Análisis</div>
       <div class="tab" data-t="estrategias">Estrategias</div>
       <div class="tab" data-t="calendario">Calendario</div>
       <div class="tab hide" data-t="usuarios" id="tUsu">Usuarios</div>
@@ -156,6 +163,7 @@ svg text{fill:var(--mut);font-size:11px}
   <section id="v-resumen"></section>
   <section id="v-nueva" class="hide"></section>
   <section id="v-historial" class="hide"></section>
+  <section id="v-analisis" class="hide"></section>
   <section id="v-estrategias" class="hide"></section>
   <section id="v-calendario" class="hide"></section>
   <section id="v-usuarios" class="hide"></section>
@@ -354,8 +362,8 @@ function nuevoJournalForm(){
 function render(){
   pintaCuenta();
   Array.prototype.forEach.call($('tabs').children,function(el){el.classList.toggle('on',el.getAttribute('data-t')===tab)});
-  ['resumen','nueva','historial','estrategias','calendario','usuarios','ajustes'].forEach(function(t){$('v-'+t).classList.toggle('hide',t!==tab)});
-  ({resumen:vResumen,nueva:vNueva,historial:vHistorial,estrategias:vEstrategias,calendario:vCalendario,usuarios:vUsuarios,ajustes:vAjustes})[tab]();
+  ['resumen','nueva','historial','analisis','estrategias','calendario','usuarios','ajustes'].forEach(function(t){$('v-'+t).classList.toggle('hide',t!==tab)});
+  ({resumen:vResumen,nueva:vNueva,historial:vHistorial,analisis:vAnalisis,estrategias:vEstrategias,calendario:vCalendario,usuarios:vUsuarios,ajustes:vAjustes})[tab]();
 }
 
 // ====== RESUMEN ======
@@ -524,6 +532,41 @@ function cerrarM(){$('modal').classList.add('hide')}
 $('modal').onclick=function(e){if(e.target===$('modal'))cerrarM()};
 
 // ====== CALENDARIO ======
+function grupoAn(ops,fn,orden){
+  var g={};ops.forEach(function(o){var k=fn(o);if(k==null)return;(g[k]=g[k]||[]).push(o)});
+  return Object.keys(g).sort(orden||function(a,b){return a<b?-1:1}).map(function(k){var st=stats(g[k]);return {k:k,st:st}})}
+function barrasAn(rows,lab){
+  if(!rows.length)return '<div class="empty">Sin datos todavía.</div>';
+  var mx=Math.max.apply(null,rows.map(function(r){return Math.abs(r.st.tot)}))||1;
+  return rows.map(function(r){var w=Math.abs(r.st.tot)/mx*50;
+    return '<div class="arow"><span>'+esc(lab?lab(r.k):r.k)+'</span><div class="ab"><i style="'+(r.st.tot>=0?'left:50%':'right:50%')+';width:'+w.toFixed(1)+'%;background:var('+(r.st.tot>=0?'--up':'--dn')+')"></i></div><span class="av '+cls(r.st.tot)+'">'+fmt(r.st.tot)+'</span><span class="an">'+r.st.n+(r.st.n===1?' op':' ops')+' · '+r.st.wr.toFixed(0)+'% acierto</span></div>'}).join('')}
+function vAnalisis(){
+  var ops=D.ops;
+  if(!ops.length){$('v-analisis').innerHTML='<div class="card"><div class="empty">Aún no hay operaciones para analizar.</div></div>';return}
+  var DIAS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
+  var hh=grupoAn(ops,function(o){var h=parseInt((o.hora||'').slice(0,2),10);return isNaN(h)?null:h},function(a,b){return a-b});
+  var dd=grupoAn(ops,function(o){var m=String(o.fecha).split('-');if(m.length<3)return null;return (new Date(Date.UTC(+m[0],m[1]-1,+m[2])).getUTCDay()+6)%7},function(a,b){return a-b});
+  var dr=grupoAn(ops,function(o){return o.dir},function(a,b){return a<b?1:-1});
+  var emo=grupoAn(ops,function(o){return o.emo||null}),plan=grupoAn(ops,function(o){return o.plan||null});
+  var sinHora=ops.filter(function(o){return !o.hora}).length;
+  var bal=D.cfg.capital,pk=bal,mdd=0;sorted().forEach(function(o){bal+=pnl(o);if(bal>pk)pk=bal;if(pk-bal>mdd)mdd=pk-bal});
+  var mejor=function(rows,min){var r=rows.filter(function(x){return x.st.n>=min});if(!r.length)return null;return r.reduce(function(a,b){return b.st.tot>a.st.tot?b:a})};
+  var peor=function(rows,min){var r=rows.filter(function(x){return x.st.n>=min});if(!r.length)return null;return r.reduce(function(a,b){return b.st.tot<a.st.tot?b:a})};
+  var bh=mejor(hh,3),wh=peor(hh,3),bd=mejor(dd,3),wd=peor(dd,3);
+  var ins='<div class="ins">'+
+   '<div><small>Mejor hora (mín. 3 ops)</small><b>'+(bh?pad2(bh.k)+':00 · '+fmt(bh.st.tot):'-')+'</b></div>'+
+   '<div><small>Peor hora (mín. 3 ops)</small><b>'+(wh?pad2(wh.k)+':00 · '+fmt(wh.st.tot):'-')+'</b></div>'+
+   '<div><small>Mejor día (mín. 3 ops)</small><b>'+(bd?DIAS[bd.k]+' · '+fmt(bd.st.tot):'-')+'</b></div>'+
+   '<div><small>Peor día (mín. 3 ops)</small><b>'+(wd?DIAS[wd.k]+' · '+fmt(wd.st.tot):'-')+'</b></div>'+
+   '<div><small>Reducción máxima del balance</small><b class="dn">'+fmt(-mdd)+'</b></div></div>';
+  var h=ins+
+   '<div class="card"><h3 style="margin-bottom:4px">Por hora del día</h3><p class="mut" style="margin:0 0 8px;font-size:12px">Usa la hora que tiene cada operación (en las importadas de MetaTrader es la del servidor del broker).'+(sinHora?' '+sinHora+' operaciones sin hora no se cuentan aquí.':'')+'</p>'+barrasAn(hh,function(k){return pad2(k)+':00'})+'</div>'+
+   '<div class="card" style="margin-top:14px"><h3 style="margin-bottom:8px">Por día de la semana</h3>'+barrasAn(dd,function(k){return DIAS[k]})+'</div>'+
+   '<div class="card" style="margin-top:14px"><h3 style="margin-bottom:8px">Compras vs ventas</h3>'+barrasAn(dr,function(k){return k==='BUY'?'Compra':'Venta'})+'</div>'+
+   (emo.length?'<div class="card" style="margin-top:14px"><h3 style="margin-bottom:8px">Por emoción</h3>'+barrasAn(emo)+'</div>':'')+
+   (plan.length?'<div class="card" style="margin-top:14px"><h3 style="margin-bottom:8px">¿Seguí mi plan?</h3>'+barrasAn(plan)+'</div>':'');
+  $('v-analisis').innerHTML=h}
+function pad2(n){return String(n).padStart(2,'0')}
 var SIN='Sin estrategia';
 function vEstrategias(){
   var g={};D.ops.forEach(function(o){var k=o.setup||SIN;(g[k]=g[k]||[]).push(o)});
