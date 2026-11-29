@@ -80,6 +80,11 @@ svg text{fill:var(--mut);font-size:11px}
 .pie{text-align:center;font-size:12px;color:var(--mut);padding:18px 8px}
 #login .pie{position:absolute;left:0;right:0;bottom:0;z-index:1}
 @media(max-width:600px){#login .marca{justify-content:space-between;padding:36px 8px 70px}}
+.barra{height:10px;border-radius:99px;background:var(--card2);overflow:hidden;margin:6px 0 4px}
+.barra i{display:block;height:100%;border-radius:99px;background:var(--up)}
+.barra.warn i{background:var(--gold)}.barra.bad i{background:var(--dn)}
+.reglas{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.reglas b{font-size:14px}.reglas small{color:var(--mut);display:block}
 .acad{text-align:center;font-size:12px;letter-spacing:.28em;color:var(--gold);font-weight:700;margin-top:-6px}
 .cbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-radius:var(--r);padding:10px 14px;margin-bottom:14px;border:1px solid var(--line);background:var(--card)}
 .cbar h2{font-size:17px;letter-spacing:.5px}
@@ -201,15 +206,16 @@ var pend=[],pendDel=[];
 var user=null, D=null, tab='resumen', calMes=new Date(), calSel=null, editId=null, dir='BUY';
 var ALL=null;
 function cfgBase(){return {capital:1000,contrato:100,pip:0.1,simbolo:'XAUUSD',imgMax:1200,imgQ:0.75,cuenta:'fondeo',cuentaNom:''}}
+function reglasBase(){return {on:false,obj:10,dia:5,tot:10,tipo:'estatica',base:'capital'}}
 function nuevoDiario(nombre,tipo,capital,id){return {id:id||('j'+Date.now().toString(36)+Math.random().toString(36).slice(2,4)),nombre:nombre||'',tipo:tipo||'fondeo',capital:(capital==null||isNaN(capital))?1000:capital,contrato:100,pip:0.1,simbolo:'XAUUSD'}}
 function diarioActivo(){return ALL.diarios.filter(function(d){return d.id===ALL.activo})[0]}
 function vista(){
   var d=diarioActivo(),g=ALL.glob||{};
   D={ops:ALL.ops.filter(function(o){return o.jid===ALL.activo}),
-     cfg:{capital:d.capital,contrato:d.contrato,pip:d.pip,simbolo:d.simbolo,cuenta:d.tipo,cuentaNom:d.nombre,imgMax:g.imgMax||1200,imgQ:g.imgQ||0.75},
+     cfg:{capital:d.capital,contrato:d.contrato,pip:d.pip,simbolo:d.simbolo,cuenta:d.tipo,cuentaNom:d.nombre,reglas:Object.assign(reglasBase(),d.reglas||{}),imgMax:g.imgMax||1200,imgQ:g.imgQ||0.75},
      notas:(ALL.notas[ALL.activo]=ALL.notas[ALL.activo]||{})}}
 function refiltrar(){D.ops=ALL.ops.filter(function(o){return o.jid===ALL.activo})}
-function sync(){var d=diarioActivo(),c=D.cfg;d.capital=c.capital;d.contrato=c.contrato;d.pip=c.pip;d.simbolo=c.simbolo;d.tipo=c.cuenta;d.nombre=c.cuentaNom;ALL.glob={imgMax:c.imgMax,imgQ:c.imgQ}}
+function sync(){var d=diarioActivo(),c=D.cfg;d.capital=c.capital;d.contrato=c.contrato;d.pip=c.pip;d.simbolo=c.simbolo;d.tipo=c.cuenta;d.nombre=c.cuentaNom;d.reglas=c.reglas;ALL.glob={imgMax:c.imgMax,imgQ:c.imgQ}}
 function cargarNube(){
   return Promise.all([getDoc(doc(db,'usuarios',uid,'meta','perfil')),getDocs(collection(db,'usuarios',uid,'ops'))]).then(function(r){
     var m=r[0].exists()?r[0].data():{},ops=[],migrado=false;r[1].forEach(function(d){ops.push(d.data())});
@@ -352,7 +358,7 @@ function render(){
 // ====== RESUMEN ======
 function vResumen(){
   var ops=sorted(),s=stats(ops),r=racha(ops),cap=D.cfg.capital+s.tot;
-  var h='<div class="stats">'+
+  var h=panelFondeo()+'<div class="stats">'+
    st('Balance',fmt(cap),cls(s.tot),'Capital inicial '+fmt(D.cfg.capital,0))+
    st('Resultado total',fmt(s.tot),cls(s.tot),s.n+' operaciones')+
    st('% de acierto',s.wr.toFixed(1)+'%','',s.w+' ganadas · '+s.l+' perdidas')+
@@ -367,6 +373,26 @@ function vResumen(){
    '<div style="margin-top:10px"><button class="btn" onclick="J.ir(\'nueva\')">+ Anotar operación</button></div></div>';
   $('v-resumen').innerHTML=h;
 }
+function barraR(tit,pct,detalle,estado,msg){
+  var c=estado==='bad'?'bad':estado==='warn'?'warn':'';
+  return '<div><b>'+tit+'</b><div class="barra '+c+'"><i style="width:'+Math.min(100,Math.max(0,pct*100)).toFixed(1)+'%"></i></div><b class="'+(estado==='bad'?'dn':estado==='warn'?'':'up')+'" style="font-size:13px;'+(estado==='warn'?'color:var(--gold)':'')+'">'+msg+'</b><small>'+detalle+'</small></div>'}
+function panelFondeo(){
+  var r=D.cfg.reglas;if(!r||!r.on)return '';
+  var cap=D.cfg.capital,ops=sorted(),bal=cap,peak=cap;
+  ops.forEach(function(o){bal+=pnl(o);if(bal>peak)peak=bal});
+  var hoy=hoyStr(),pHoy=ops.filter(function(o){return o.fecha===hoy}).reduce(function(a,o){return a+pnl(o)},0);
+  var balIni=cap+ops.filter(function(o){return o.fecha<hoy}).reduce(function(a,o){return a+pnl(o)},0);
+  var baseDia=r.base==='balance'?balIni:cap,limDia=baseDia*r.dia/100,usoDia=pHoy<0&&limDia>0?-pHoy/limDia:0;
+  var limTot=cap*r.tot/100,perd=Math.max(0,(r.tipo==='trailing'?peak:cap)-bal),usoTot=limTot>0?perd/limTot:0;
+  var piso=(r.tipo==='trailing'?peak:cap)-limTot;
+  var objM=cap*r.obj/100,gan=bal-cap,prog=objM>0?Math.max(0,gan)/objM:0;
+  var est=function(u){return u>=1?'bad':u>=0.8?'warn':'ok'};
+  var h='<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:10px">Reglas de fondeo</h3><div class="reglas">'+
+   barraR('Objetivo de ganancia',prog,fmt(gan)+' de '+fmt(objM,0)+' ('+r.obj+'% de '+fmt(cap,0)+')',prog>=1?'ok':'ok',prog>=1?'✔ Objetivo alcanzado':(prog*100).toFixed(0)+'% del objetivo')+
+   barraR('Pérdida diaria',usoDia,'Hoy '+fmt(pHoy)+' · límite '+fmt(-limDia,0)+' ('+r.dia+'%)',est(usoDia),usoDia>=1?'⛔ Límite diario superado':usoDia>=0.8?'⚠ Cerca del límite diario':(usoDia*100).toFixed(0)+'% del límite usado')+
+   barraR('Pérdida total'+(r.tipo==='trailing'?' (trailing)':''),usoTot,'Mínimo permitido '+fmt(piso,0)+' · balance '+fmt(bal),est(usoTot),usoTot>=1?'⛔ Límite total superado':usoTot>=0.8?'⚠ Cerca del límite total':(usoTot*100).toFixed(0)+'% del límite usado')+
+   '</div><p class="mut" style="margin:10px 0 0;font-size:12px">Se calcula con tus operaciones cerradas anotadas en este journal; no incluye operaciones abiertas ni el flotante. Confirma siempre las reglas exactas de tu empresa de fondeo.</p></div>';
+  return h}
 function st(a,b,c,d){return '<div class="stat"><small>'+a+'</small><b class="'+c+'">'+b+'</b><small>'+d+'</small></div>'}
 function curva(ops){
   if(!ops.length)return '<div class="empty">Anota tu primera operación para ver la curva.</div>';
@@ -529,6 +555,13 @@ function vAjustes(){
    '<div><label>Símbolo por defecto</label><input id="aSim" value="'+esc(D.cfg.simbolo)+'"></div>'+
    '<div><label>Tamaño del contrato (oro = 100)</label><input type="number" id="aCon" value="'+D.cfg.contrato+'"></div>'+
    '<div><label>Tamaño de 1 pip (oro = 0.1)</label><input type="number" step="0.0001" id="aPip" value="'+D.cfg.pip+'"></div>'+
+   '<div class="full"><h3 style="margin:8px 0 2px;font-size:15px">Reglas de fondeo</h3></div>'+
+   '<div class="full"><label style="display:flex;gap:8px;align-items:center;color:var(--tx);font-size:14px"><input type="checkbox" id="aRegOn" style="width:auto"'+(D.cfg.reglas.on?' checked':'')+'> Mostrar el panel de reglas en el Resumen</label></div>'+
+   '<div><label>Objetivo de ganancia (%)</label><input type="number" step="0.1" id="aRegObj" value="'+D.cfg.reglas.obj+'"></div>'+
+   '<div><label>Pérdida diaria máxima (%)</label><input type="number" step="0.1" id="aRegDia" value="'+D.cfg.reglas.dia+'"></div>'+
+   '<div><label>Pérdida total máxima (%)</label><input type="number" step="0.1" id="aRegTot" value="'+D.cfg.reglas.tot+'"></div>'+
+   '<div><label>Tipo de pérdida total</label><select id="aRegTipo"><option value="estatica"'+(D.cfg.reglas.tipo==='estatica'?' selected':'')+'>Estática (desde el capital inicial)</option><option value="trailing"'+(D.cfg.reglas.tipo==='trailing'?' selected':'')+'>Trailing (desde el balance máximo)</option></select></div>'+
+   '<div class="full"><label>Base de la pérdida diaria</label><select id="aRegBase"><option value="capital"'+(D.cfg.reglas.base==='capital'?' selected':'')+'>Capital inicial</option><option value="balance"'+(D.cfg.reglas.base==='balance'?' selected':'')+'>Balance al inicio del día</option></select></div>'+
    '<div class="full"><h3 style="margin:8px 0 2px;font-size:15px">Capturas de pantalla</h3></div>'+
    '<div><label>Tamaño máximo de imagen</label><select id="aImgMax">'+[[800,'Pequeña (800 px)'],[1200,'Media (1200 px)'],[1600,'Grande (1600 px)'],[2000,'Muy grande (2000 px)']].map(function(x){return '<option value="'+x[0]+'"'+(D.cfg.imgMax===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></div>'+
    '<div><label>Calidad</label><select id="aImgQ">'+[[0.55,'Baja (ocupa menos)'],[0.75,'Media'],[0.9,'Alta']].map(function(x){return '<option value="'+x[0]+'"'+(D.cfg.imgQ===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></div>'+
@@ -536,13 +569,14 @@ function vAjustes(){
    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" id="aGuardar">Guardar ajustes</button><button class="btn sec" id="aNewJ">+ Nuevo journal</button>'+(ALL.diarios.length>1?'<button class="btn dng" id="aDelJ">Eliminar este journal</button>':'')+'</div></div>'+
    '<div class="card"><h3 style="margin-bottom:10px">Tus datos</h3><p class="mut" style="margin-top:0">Tus datos están guardados en la nube y los ves desde cualquier dispositivo. Aun así, descarga una copia de vez en cuando.</p>'+
    '<div style="display:grid;gap:8px"><button class="btn sec" id="aExp">Descargar copia (JSON)</button><button class="btn sec" id="aCsv">Descargar tabla (CSV / Excel)</button>'+
+   '<button class="btn sec" id="aMT">Importar de MetaTrader (HTML)</button><input type="file" id="aMTf" accept=".htm,.html" class="hide">'+
    '<button class="btn sec" id="aImp">Importar copia (JSON)</button><input type="file" id="aFile" accept=".json" class="hide">'+
    '<button class="btn sec hide" id="aLocal">⬆ Subir datos guardados en este dispositivo</button><button class="btn dng" id="aBorrar">Borrar las operaciones de este journal</button><button class="btn sec" id="aSalir">Cerrar sesión</button></div></div></div>'+
    '<div class="card" style="margin-top:14px;max-width:420px"><h3 style="margin-bottom:10px">Cambiar contraseña</h3><div style="display:grid;gap:10px"><div><label>Contraseña actual</label><input type="password" id="pA" autocomplete="current-password"></div><div><label>Nueva contraseña (mín. 6)</label><input type="password" id="pN" autocomplete="new-password"></div><div class="err" id="pE"></div><button class="btn" id="pG">Cambiar contraseña</button></div></div>';
   $('pG').onclick=function(){var a=$('pA').value,nw=$('pN').value,E=$('pE'),u=auth.currentUser;E.textContent='';
     if(nw.length<6){E.textContent='La nueva debe tener al menos 6 caracteres';return}
     reauthenticateWithCredential(u,EmailAuthProvider.credential(u.email,a)).then(function(){return updatePassword(u,nw)}).then(function(){$('pA').value='';$('pN').value='';toast('Contraseña cambiada')}).catch(function(e){E.textContent=(e&&(e.code==='auth/invalid-credential'||e.code==='auth/wrong-password'))?'La contraseña actual no es correcta':msgErr(e)})};
-  $('aGuardar').onclick=function(){D.cfg.cuenta=$('aCta').value;D.cfg.cuentaNom=$('aCtaNom').value.trim();D.cfg.capital=parseFloat($('aCap').value)||0;D.cfg.simbolo=$('aSim').value.trim()||'XAUUSD';D.cfg.contrato=parseFloat($('aCon').value)||100;D.cfg.pip=parseFloat($('aPip').value)||0.1;D.cfg.imgMax=parseInt($('aImgMax').value,10);D.cfg.imgQ=parseFloat($('aImgQ').value);guardar();pintaCuenta();toast('Ajustes guardados')};
+  $('aGuardar').onclick=function(){D.cfg.cuenta=$('aCta').value;D.cfg.cuentaNom=$('aCtaNom').value.trim();D.cfg.capital=parseFloat($('aCap').value)||0;D.cfg.simbolo=$('aSim').value.trim()||'XAUUSD';D.cfg.contrato=parseFloat($('aCon').value)||100;D.cfg.pip=parseFloat($('aPip').value)||0.1;D.cfg.reglas={on:$('aRegOn').checked,obj:parseFloat($('aRegObj').value)||0,dia:parseFloat($('aRegDia').value)||0,tot:parseFloat($('aRegTot').value)||0,tipo:$('aRegTipo').value,base:$('aRegBase').value};D.cfg.imgMax=parseInt($('aImgMax').value,10);D.cfg.imgQ=parseFloat($('aImgQ').value);guardar();pintaCuenta();toast('Ajustes guardados')};
   $('aNewJ').onclick=nuevoJournalForm;
   if($('aDelJ'))$('aDelJ').onclick=function(){var n=D.cfg.cuentaNom||CT[D.cfg.cuenta];if(confirm('¿Eliminar el journal "'+n+'" con todas sus operaciones y capturas? No se puede deshacer.')&&confirm('¿Segura/o? Descarga una copia antes si no lo has hecho.')){toast('Eliminando…');var id=ALL.activo;borrarOpsJournal(id).then(function(){ALL.diarios=ALL.diarios.filter(function(d){return d.id!==id});delete ALL.notas[id];ALL.activo=ALL.diarios[0].id;vista();guardar();tab='resumen';render();toast('Journal eliminado')}).catch(function(e){alert('No se pudo eliminar: '+msgErr(e))})}};
   $('aUso').textContent=ALL.ops.reduce(function(t,o){return t+(o.imgs?o.imgs.length:0)},0)+' capturas guardadas en la nube';
@@ -550,6 +584,8 @@ function vAjustes(){
   $('aCsv').onclick=function(){var c=[['Fecha','Hora','Simbolo','Tipo','Lotes','Entrada','SL','TP','Salida','Resultado','Setup','Emocion','Siguio plan','Notas']];
     sorted().forEach(function(o){c.push([o.fecha,o.hora,o.sim,o.dir,o.lotes,o.ent,o.sl,o.tp,o.sal,o.pl,o.setup,o.emo,o.plan,o.notas])});
     bajar('journal-'+user+'-'+(D.cfg.cuentaNom||D.cfg.cuenta)+'.csv','﻿'+c.map(function(r){return r.map(function(v){v=v==null?'':String(v);return '"'+v.replace(/"/g,'""')+'"'}).join(',')}).join('\n'),'text/csv')};
+  $('aMT').onclick=function(){$('aMTf').click()};
+  $('aMTf').onchange=function(){var f=this.files[0];this.value='';if(!f)return;var rd=new FileReader();rd.onload=function(){importarMT(rd.result)};rd.readAsText(f)};
   $('aImp').onclick=function(){$('aFile').click()};
   $('aFile').onchange=function(){var f=this.files[0];this.value='';if(!f)return;var rd=new FileReader();rd.onload=function(){var x;try{x=JSON.parse(rd.result);if(!x||!Array.isArray(x.ops))throw 0}catch(e){alert('Archivo no válido');return}
     var im=x.imgs||{};delete x.imgs;
@@ -564,6 +600,32 @@ function vAjustes(){
   if(rawL&&!esAdmin){$('aLocal').classList.remove('hide');$('aLocal').onclick=subirLocal}
   $('aSalir').onclick=salir;
 }
+function parseMT(txt){
+  var dom=new DOMParser().parseFromString(txt,'text/html'),rows=[].slice.call(dom.querySelectorAll('tr')),cuenta='',ini=false,out=[];
+  var num=function(x){var n=parseFloat(String(x||'').replace(/[\s\u00a0]/g,'').replace(',','.'));return isNaN(n)?null:n};
+  rows.forEach(function(tr){
+    var c=[].slice.call(tr.querySelectorAll('td,th')).map(function(x){return x.textContent.replace(/\s+/g,' ').trim()});
+    if(!c.length)return;
+    var m=/^(Cuenta de trading|Account|Cuenta)\s*:?$/i.test(c[0])&&c[1]?c[1].match(/\d{4,}/):null;if(m&&!cuenta)cuenta=m[0];
+    if(c.length===1){var t=c[0].toLowerCase();if(t==='posiciones'||t==='positions'){ini=true}else if(ini&&t){ini=false}return}
+    if(!ini||c.length<12||!/^\d{4}\.\d{2}\.\d{2}/.test(c[0]))return;
+    var n=c.length,tipo=c[3].toLowerCase(),cierre=c[n-5];
+    if(tipo!=='buy'&&tipo!=='sell')return;
+    if(!/^\d{4}\.\d{2}\.\d{2}/.test(cierre))return;
+    var com=num(c[n-3])||0,sw=num(c[n-2])||0,pr=num(c[n-1]);if(pr==null)return;
+    out.push({pos:c[1],ap:c[0],sim:c[2],dir:tipo==='buy'?'BUY':'SELL',lotes:num(c[n-9]),ent:num(c[n-8]),sl:num(c[n-7]),tp:num(c[n-6]),cierre:cierre,sal:num(c[n-4]),pl:Math.round((pr+com+sw)*100)/100})});
+  return {cuenta:cuenta,ops:out}}
+function importarMT(txt){
+  var r;try{r=parseMT(txt)}catch(e){r={ops:[]}}
+  if(!r.ops.length){alert('No encontré operaciones cerradas en ese archivo. Debe ser el informe HTML de MetaTrader 5 (Historial → clic derecho → Informe → HTML).');return}
+  var pre='mt'+(r.cuenta||'')+'_',ya={};ALL.ops.forEach(function(o){ya[o.id]=1});
+  var nuevas=r.ops.filter(function(x){return !ya[pre+x.pos]}),dup=r.ops.length-nuevas.length;
+  if(!nuevas.length){alert('Las '+r.ops.length+' operaciones de ese informe ya estaban importadas.');return}
+  if(!confirm('Se importarán '+nuevas.length+' operaciones nuevas'+(dup?' ('+dup+' ya existían y se omiten)':'')+' al journal "'+(D.cfg.cuentaNom||D.cfg.cuenta)+'". Resultado neto: '+fmt(nuevas.reduce(function(a,x){return a+x.pl},0))+'. ¿Continuar?'))return;
+  var ops=nuevas.map(function(x){return {id:pre+x.pos,fecha:x.ap.slice(0,10).replace(/\./g,'-'),hora:x.ap.slice(11,16),sim:x.sim,dir:x.dir,lotes:x.lotes,ent:x.ent,sl:x.sl,tp:x.tp,sal:x.sal,pl:x.pl,auto:false,setup:'',emo:'',plan:'',notas:'',imgs:[],jid:ALL.activo,mt:true,cierre:x.cierre.slice(0,10).replace(/\./g,'-')+' '+x.cierre.slice(11,16)}});
+  toast('Importando…');
+  lotes(ops,function(b,o){b.set(doc(db,'usuarios',uid,'ops',o.id),JSON.parse(JSON.stringify(o)))}).then(function(){
+    ALL.ops=ALL.ops.concat(ops);refiltrar();guardar();tab='historial';render();toast(ops.length+' operaciones importadas')}).catch(function(e){alert('No se pudo importar: '+msgErr(e))})}
 function borrarOpsJournal(jid){
   var ops=ALL.ops.filter(function(o){return o.jid===jid}),refs=ops.map(function(o){return doc(db,'usuarios',uid,'ops',o.id)});
   ops.forEach(function(o){(o.imgs||[]).forEach(function(i){refs.push(doc(db,'usuarios',uid,'imgs',i))})});
