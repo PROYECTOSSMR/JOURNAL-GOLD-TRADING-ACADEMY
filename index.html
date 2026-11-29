@@ -199,13 +199,31 @@ function comprimir(file){return new Promise(function(ok,no){var fr=new FileReade
   ok(out)};im.src=fr.result};fr.readAsDataURL(file)})}
 var pend=[],pendDel=[];
 var user=null, D=null, tab='resumen', calMes=new Date(), calSel=null, editId=null, dir='BUY';
-function nuevoD(){return {ops:[],cfg:cfgBase(),notas:{}}}
+var ALL=null;
 function cfgBase(){return {capital:1000,contrato:100,pip:0.1,simbolo:'XAUUSD',imgMax:1200,imgQ:0.75,cuenta:'fondeo',cuentaNom:''}}
+function nuevoDiario(nombre,tipo,capital,id){return {id:id||('j'+Date.now().toString(36)+Math.random().toString(36).slice(2,4)),nombre:nombre||'',tipo:tipo||'fondeo',capital:(capital==null||isNaN(capital))?1000:capital,contrato:100,pip:0.1,simbolo:'XAUUSD'}}
+function diarioActivo(){return ALL.diarios.filter(function(d){return d.id===ALL.activo})[0]}
+function vista(){
+  var d=diarioActivo(),g=ALL.glob||{};
+  D={ops:ALL.ops.filter(function(o){return o.jid===ALL.activo}),
+     cfg:{capital:d.capital,contrato:d.contrato,pip:d.pip,simbolo:d.simbolo,cuenta:d.tipo,cuentaNom:d.nombre,imgMax:g.imgMax||1200,imgQ:g.imgQ||0.75},
+     notas:(ALL.notas[ALL.activo]=ALL.notas[ALL.activo]||{})}}
+function refiltrar(){D.ops=ALL.ops.filter(function(o){return o.jid===ALL.activo})}
+function sync(){var d=diarioActivo(),c=D.cfg;d.capital=c.capital;d.contrato=c.contrato;d.pip=c.pip;d.simbolo=c.simbolo;d.tipo=c.cuenta;d.nombre=c.cuentaNom;ALL.glob={imgMax:c.imgMax,imgQ:c.imgQ}}
 function cargarNube(){
   return Promise.all([getDoc(doc(db,'usuarios',uid,'meta','perfil')),getDocs(collection(db,'usuarios',uid,'ops'))]).then(function(r){
-    var m=r[0].exists()?r[0].data():{},ops=[];r[1].forEach(function(d){ops.push(d.data())});
-    D={ops:ops,cfg:Object.assign(cfgBase(),m.cfg||{}),notas:m.notas||{}}})}
-function guardar(){setDoc(doc(db,'usuarios',uid,'meta','perfil'),JSON.parse(JSON.stringify({cfg:D.cfg,notas:D.notas}))).catch(function(){toast('No se pudo guardar (revisa tu conexión)')})}
+    var m=r[0].exists()?r[0].data():{},ops=[],migrado=false;r[1].forEach(function(d){ops.push(d.data())});
+    if(m.v===2&&Array.isArray(m.diarios)&&m.diarios.length){
+      ALL={ops:ops,diarios:m.diarios,activo:m.activo,notas:m.notas||{},glob:m.glob||{}};
+      if(!diarioActivo())ALL.activo=ALL.diarios[0].id}
+    else{
+      var c=Object.assign(cfgBase(),m.cfg||{}),d=nuevoDiario(c.cuentaNom||'',c.cuenta,c.capital,'d1');d.contrato=c.contrato;d.pip=c.pip;d.simbolo=c.simbolo;
+      ALL={ops:ops,diarios:[d],activo:'d1',notas:{d1:m.notas||{}},glob:{imgMax:c.imgMax,imgQ:c.imgQ}};migrado=true}
+    var def=ALL.diarios.some(function(d){return d.id==='d1'})?'d1':ALL.diarios[0].id;
+    ALL.ops.forEach(function(o){if(!o.jid)o.jid=def});
+    vista();if(migrado)guardar()})}
+function guardar(){sync();setDoc(doc(db,'usuarios',uid,'meta','perfil'),JSON.parse(JSON.stringify({v:2,diarios:ALL.diarios,activo:ALL.activo,notas:ALL.notas,glob:ALL.glob}))).catch(function(){toast('No se pudo guardar (revisa tu conexión)')})}
+function activar(id){sync();ALL.activo=id;vista();editId=null;calSel=null;guardar();render()}
 function toast(m){var t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove()},2200)}
 function fmt(n,d){if(n==null||isNaN(n))return '-';return (n<0?'-':'')+'$'+Math.abs(n).toFixed(d==null?2:d)}
 function cls(n){return n>0?'up':n<0?'dn':''}
@@ -303,9 +321,26 @@ $('tabs').onclick=function(e){if(e.target.id==='tSalir'){salir();return}var t=e.
 function pintaCuenta(){
   var c=D.cfg.cuenta;if(!CT[c])c='fondeo';
   var b=$('cbar');b.className='cbar '+c;
+  var corto={fondeo:'Fondeo',real:'Real',demo:'Demo'};
   b.innerHTML='<h2>'+CT[c]+(D.cfg.cuentaNom?' <span class="mut" style="font-weight:400;font-size:14px">· '+esc(D.cfg.cuentaNom)+'</span>':'')+'</h2>'+
-   '<select id="cSel" aria-label="Tipo de cuenta">'+Object.keys(CT).map(function(k){return '<option value="'+k+'"'+(k===c?' selected':'')+'>'+({fondeo:'Fondeo',real:'Real',demo:'Demo'})[k]+'</option>'}).join('')+'</select>';
-  $('cSel').onchange=function(){D.cfg.cuenta=this.value;guardar();pintaCuenta();if(tab==='ajustes')vAjustes()};
+   '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="jSel" aria-label="Cambiar de journal">'+
+   ALL.diarios.map(function(d){return '<option value="'+d.id+'"'+(d.id===ALL.activo?' selected':'')+'>'+esc(d.nombre||CT[d.tipo]||'Journal')+' · '+(corto[d.tipo]||'')+'</option>'}).join('')+
+   '</select><button class="btn sec sm" id="jNew">+ Nuevo journal</button></div>';
+  $('jSel').onchange=function(){activar(this.value)};
+  $('jNew').onclick=nuevoJournalForm;
+}
+function nuevoJournalForm(){
+  if(ALL.diarios.length>=10){toast('Máximo 10 journals');return}
+  $('modalBody').innerHTML='<h3 style="margin-bottom:10px">Nuevo journal</h3><p class="mut" style="margin:0 0 10px;font-size:13px">Cada journal tiene sus propias operaciones, notas, capital y estadísticas.</p><div class="form">'+
+   '<div class="full"><label>Nombre</label><input id="njN" maxlength="40" placeholder="Ej: FTMO 100k, Exness real, Demo prácticas"></div>'+
+   '<div><label>Tipo de cuenta</label><select id="njT">'+Object.keys(CT).map(function(k){return '<option value="'+k+'">'+CT[k]+'</option>'}).join('')+'</select></div>'+
+   '<div><label>Capital inicial ($)</label><input type="number" id="njC" value="1000"></div></div>'+
+   '<div class="err" id="njE"></div><div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="njOk">Crear journal</button><button class="btn sec" id="njNo">Cancelar</button></div>';
+  $('modal').classList.remove('hide');$('njN').focus();
+  $('njNo').onclick=cerrarM;
+  $('njOk').onclick=function(){var n=$('njN').value.trim();if(!n){$('njE').textContent='Ponle un nombre al journal';return}
+    var d=nuevoDiario(n,$('njT').value,parseFloat($('njC').value));d.contrato=D.cfg.contrato;d.pip=D.cfg.pip;d.simbolo=D.cfg.simbolo;
+    sync();ALL.diarios.push(d);cerrarM();tab='resumen';activar(d.id);toast('Journal creado')};
 }
 function render(){
   pintaCuenta();
@@ -381,7 +416,7 @@ function vNueva(){
   $('fDrop').ondrop=function(e){e.preventDefault();this.classList.remove('on');addFiles(e.dataTransfer.files)};
   $('fGuardar').onclick=function(){guardarOp(o)};
   if(o){$('fCancel').onclick=function(){editId=null;tab='historial';render()};
-    $('fDel').onclick=function(){if(confirm('¿Eliminar esta operación?')){(o.imgs||[]).forEach(imgDel);nubeBorrarOp(o.id);D.ops=D.ops.filter(function(x){return x.id!==o.id});editId=null;tab='historial';render();toast('Eliminada')}}}
+    $('fDel').onclick=function(){if(confirm('¿Eliminar esta operación?')){(o.imgs||[]).forEach(imgDel);nubeBorrarOp(o.id);ALL.ops=ALL.ops.filter(function(x){return x.id!==o.id});refiltrar();editId=null;tab='historial';render();toast('Eliminada')}}}
 }
 function addFiles(fl){
   var arr=Array.prototype.slice.call(fl).filter(function(f){return /^image\//.test(f.type)});
@@ -412,12 +447,12 @@ function guardarOp(o){
     if(ent==null||sal==null){$('fErr').textContent='Pon entrada y salida, o escribe el resultado en $';return}
     pl=Math.round(calcPL(r)*100)/100;
   }
-  r.pl=pl;r.auto=auto;r.imgs=pend.map(function(p){return p.id});
+  r.pl=pl;r.auto=auto;r.imgs=pend.map(function(p){return p.id});r.jid=o?(o.jid||ALL.activo):ALL.activo;
   var nuevos=pend.filter(function(p){return !p.old}),borrar=pendDel.slice();
   $('fGuardar').disabled=true;
   Promise.all(nuevos.map(function(p){return imgPut(p.id,p.data)})).then(function(){
     borrar.forEach(imgDel);return nubeOp(r)}).then(function(){
-    if(o){D.ops[D.ops.indexOf(o)]=r}else D.ops.push(r);
+    var ix=ALL.ops.indexOf(o);if(o&&ix>=0){ALL.ops[ix]=r}else ALL.ops.push(r);refiltrar();
     D.cfg.simbolo=r.sim;guardar();editId=null;pend=[];pendDel=[];tab='historial';render();toast('Operación guardada');
   }).catch(function(e){$('fGuardar').disabled=false;$('fErr').textContent='No se pudo guardar: '+msgErr(e)});
 }
@@ -487,9 +522,9 @@ function vCalendario(){
 
 // ====== AJUSTES ======
 function vAjustes(){
-  $('v-ajustes').innerHTML='<div class="grid2"><div class="card"><h3 style="margin-bottom:10px">Tu cuenta</h3><div class="form">'+
+  $('v-ajustes').innerHTML='<div class="grid2"><div class="card"><h3 style="margin-bottom:10px">Este journal</h3><div class="form">'+
    '<div><label>Tipo de cuenta</label><select id="aCta">'+Object.keys(CT).map(function(k){return '<option value="'+k+'"'+(D.cfg.cuenta===k?' selected':'')+'>'+CT[k]+'</option>'}).join('')+'</select></div>'+
-   '<div><label>Nombre (opcional)</label><input id="aCtaNom" maxlength="40" placeholder="Ej: FTMO 100k, Exness" value="'+esc(D.cfg.cuentaNom)+'"></div>'+
+   '<div><label>Nombre del journal</label><input id="aCtaNom" maxlength="40" placeholder="Ej: FTMO 100k, Exness" value="'+esc(D.cfg.cuentaNom)+'"></div>'+
    '<div><label>Capital inicial ($)</label><input type="number" id="aCap" value="'+D.cfg.capital+'"></div>'+
    '<div><label>Símbolo por defecto</label><input id="aSim" value="'+esc(D.cfg.simbolo)+'"></div>'+
    '<div><label>Tamaño del contrato (oro = 100)</label><input type="number" id="aCon" value="'+D.cfg.contrato+'"></div>'+
@@ -498,38 +533,58 @@ function vAjustes(){
    '<div><label>Tamaño máximo de imagen</label><select id="aImgMax">'+[[800,'Pequeña (800 px)'],[1200,'Media (1200 px)'],[1600,'Grande (1600 px)'],[2000,'Muy grande (2000 px)']].map(function(x){return '<option value="'+x[0]+'"'+(D.cfg.imgMax===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></div>'+
    '<div><label>Calidad</label><select id="aImgQ">'+[[0.55,'Baja (ocupa menos)'],[0.75,'Media'],[0.9,'Alta']].map(function(x){return '<option value="'+x[0]+'"'+(D.cfg.imgQ===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></div>'+
    '<div class="full mut" id="aUso" style="font-size:13px">Calculando espacio usado…</div></div>'+
-   '<button class="btn" id="aGuardar" style="margin-top:12px">Guardar ajustes</button></div>'+
+   '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" id="aGuardar">Guardar ajustes</button><button class="btn sec" id="aNewJ">+ Nuevo journal</button>'+(ALL.diarios.length>1?'<button class="btn dng" id="aDelJ">Eliminar este journal</button>':'')+'</div></div>'+
    '<div class="card"><h3 style="margin-bottom:10px">Tus datos</h3><p class="mut" style="margin-top:0">Tus datos están guardados en la nube y los ves desde cualquier dispositivo. Aun así, descarga una copia de vez en cuando.</p>'+
    '<div style="display:grid;gap:8px"><button class="btn sec" id="aExp">Descargar copia (JSON)</button><button class="btn sec" id="aCsv">Descargar tabla (CSV / Excel)</button>'+
    '<button class="btn sec" id="aImp">Importar copia (JSON)</button><input type="file" id="aFile" accept=".json" class="hide">'+
-   '<button class="btn sec hide" id="aLocal">⬆ Subir datos guardados en este dispositivo</button><button class="btn dng" id="aBorrar">Borrar todas mis operaciones</button><button class="btn sec" id="aSalir">Cerrar sesión</button></div></div></div>'+
+   '<button class="btn sec hide" id="aLocal">⬆ Subir datos guardados en este dispositivo</button><button class="btn dng" id="aBorrar">Borrar las operaciones de este journal</button><button class="btn sec" id="aSalir">Cerrar sesión</button></div></div></div>'+
    '<div class="card" style="margin-top:14px;max-width:420px"><h3 style="margin-bottom:10px">Cambiar contraseña</h3><div style="display:grid;gap:10px"><div><label>Contraseña actual</label><input type="password" id="pA" autocomplete="current-password"></div><div><label>Nueva contraseña (mín. 6)</label><input type="password" id="pN" autocomplete="new-password"></div><div class="err" id="pE"></div><button class="btn" id="pG">Cambiar contraseña</button></div></div>';
   $('pG').onclick=function(){var a=$('pA').value,nw=$('pN').value,E=$('pE'),u=auth.currentUser;E.textContent='';
     if(nw.length<6){E.textContent='La nueva debe tener al menos 6 caracteres';return}
     reauthenticateWithCredential(u,EmailAuthProvider.credential(u.email,a)).then(function(){return updatePassword(u,nw)}).then(function(){$('pA').value='';$('pN').value='';toast('Contraseña cambiada')}).catch(function(e){E.textContent=(e&&(e.code==='auth/invalid-credential'||e.code==='auth/wrong-password'))?'La contraseña actual no es correcta':msgErr(e)})};
-  $('aGuardar').onclick=function(){D.cfg.cuenta=$('aCta').value;D.cfg.cuentaNom=$('aCtaNom').value.trim();pintaCuenta();D.cfg.capital=parseFloat($('aCap').value)||0;D.cfg.simbolo=$('aSim').value.trim()||'XAUUSD';D.cfg.contrato=parseFloat($('aCon').value)||100;D.cfg.pip=parseFloat($('aPip').value)||0.1;D.cfg.imgMax=parseInt($('aImgMax').value,10);D.cfg.imgQ=parseFloat($('aImgQ').value);guardar();toast('Ajustes guardados')};
-  $('aUso').textContent=D.ops.reduce(function(t,o){return t+(o.imgs?o.imgs.length:0)},0)+' capturas guardadas en la nube';
-  $('aExp').onclick=function(){imgAll().catch(function(){return []}).then(function(a){var x=JSON.parse(JSON.stringify(D));x.imgs={};a.forEach(function(i){x.imgs[i.id]=i.data});bajar('journal-'+user+'-'+hoyStr()+'.json',JSON.stringify(x),'application/json')})};
+  $('aGuardar').onclick=function(){D.cfg.cuenta=$('aCta').value;D.cfg.cuentaNom=$('aCtaNom').value.trim();D.cfg.capital=parseFloat($('aCap').value)||0;D.cfg.simbolo=$('aSim').value.trim()||'XAUUSD';D.cfg.contrato=parseFloat($('aCon').value)||100;D.cfg.pip=parseFloat($('aPip').value)||0.1;D.cfg.imgMax=parseInt($('aImgMax').value,10);D.cfg.imgQ=parseFloat($('aImgQ').value);guardar();pintaCuenta();toast('Ajustes guardados')};
+  $('aNewJ').onclick=nuevoJournalForm;
+  if($('aDelJ'))$('aDelJ').onclick=function(){var n=D.cfg.cuentaNom||CT[D.cfg.cuenta];if(confirm('¿Eliminar el journal "'+n+'" con todas sus operaciones y capturas? No se puede deshacer.')&&confirm('¿Segura/o? Descarga una copia antes si no lo has hecho.')){toast('Eliminando…');var id=ALL.activo;borrarOpsJournal(id).then(function(){ALL.diarios=ALL.diarios.filter(function(d){return d.id!==id});delete ALL.notas[id];ALL.activo=ALL.diarios[0].id;vista();guardar();tab='resumen';render();toast('Journal eliminado')}).catch(function(e){alert('No se pudo eliminar: '+msgErr(e))})}};
+  $('aUso').textContent=ALL.ops.reduce(function(t,o){return t+(o.imgs?o.imgs.length:0)},0)+' capturas guardadas en la nube';
+  $('aExp').onclick=function(){sync();imgAll().catch(function(){return []}).then(function(a){var x=JSON.parse(JSON.stringify({v:2,diarios:ALL.diarios,activo:ALL.activo,notas:ALL.notas,glob:ALL.glob,ops:ALL.ops}));x.imgs={};a.forEach(function(i){x.imgs[i.id]=i.data});bajar('journal-'+user+'-'+hoyStr()+'.json',JSON.stringify(x),'application/json')})};
   $('aCsv').onclick=function(){var c=[['Fecha','Hora','Simbolo','Tipo','Lotes','Entrada','SL','TP','Salida','Resultado','Setup','Emocion','Siguio plan','Notas']];
     sorted().forEach(function(o){c.push([o.fecha,o.hora,o.sim,o.dir,o.lotes,o.ent,o.sl,o.tp,o.sal,o.pl,o.setup,o.emo,o.plan,o.notas])});
-    bajar('journal-'+user+'.csv','﻿'+c.map(function(r){return r.map(function(v){v=v==null?'':String(v);return '"'+v.replace(/"/g,'""')+'"'}).join(',')}).join('\n'),'text/csv')};
+    bajar('journal-'+user+'-'+(D.cfg.cuentaNom||D.cfg.cuenta)+'.csv','﻿'+c.map(function(r){return r.map(function(v){v=v==null?'':String(v);return '"'+v.replace(/"/g,'""')+'"'}).join(',')}).join('\n'),'text/csv')};
   $('aImp').onclick=function(){$('aFile').click()};
-  $('aFile').onchange=function(){var f=this.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){try{var x=JSON.parse(rd.result);if(!x||!Array.isArray(x.ops))throw 0;
-    if(confirm('Esto reemplaza tus datos actuales por la copia ('+x.ops.length+' operaciones). ¿Continuar?')){var im=x.imgs||{};delete x.imgs;toast('Importando…');
-      reemplazar(Object.assign(nuevoD(),x),im).then(function(){render();toast('Copia importada')}).catch(function(e){alert('No se pudo importar: '+msgErr(e))})}}catch(e){alert('Archivo no válido')}};rd.readAsText(f)};
-  $('aBorrar').onclick=function(){if(confirm('¿Borrar TODAS tus operaciones? No se puede deshacer.')&&confirm('¿Segura/o? Descarga una copia antes si no lo has hecho.')){toast('Borrando…');reemplazar(Object.assign(nuevoD(),{cfg:D.cfg}),{}).then(function(){render();toast('Datos borrados')}).catch(function(e){alert('No se pudo borrar: '+msgErr(e))})}};
+  $('aFile').onchange=function(){var f=this.files[0];this.value='';if(!f)return;var rd=new FileReader();rd.onload=function(){var x;try{x=JSON.parse(rd.result);if(!x||!Array.isArray(x.ops))throw 0}catch(e){alert('Archivo no válido');return}
+    var im=x.imgs||{};delete x.imgs;
+    if(Array.isArray(x.diarios)&&x.diarios.length){
+      if(!confirm('Esto reemplaza TODOS tus journals actuales por la copia ('+x.diarios.length+' journals, '+x.ops.length+' operaciones). ¿Continuar?'))return;
+      toast('Importando…');reemplazarTodo(x,im).then(function(){tab='resumen';render();toast('Copia importada')}).catch(function(e){alert('No se pudo importar: '+msgErr(e))})}
+    else{
+      if(!confirm('Esta copia es de la versión anterior ('+x.ops.length+' operaciones). Se agregará como un journal nuevo y no toca los demás. ¿Continuar?'))return;
+      toast('Importando…');importarComoJournal(x,im).then(function(){tab='resumen';toast('Copia importada como journal nuevo')}).catch(function(e){alert('No se pudo importar: '+msgErr(e))})}};rd.readAsText(f)};
+  $('aBorrar').onclick=function(){if(confirm('¿Borrar TODAS las operaciones de este journal? No se puede deshacer.')&&confirm('¿Segura/o? Descarga una copia antes si no lo has hecho.')){toast('Borrando…');var id=ALL.activo;borrarOpsJournal(id).then(function(){ALL.notas[id]={};vista();guardar();render();toast('Operaciones borradas')}).catch(function(e){alert('No se pudo borrar: '+msgErr(e))})}};
   var rawL=null;try{rawL=localStorage.getItem(PREF+String(user).toLowerCase())}catch(e){}
   if(rawL&&!esAdmin){$('aLocal').classList.remove('hide');$('aLocal').onclick=subirLocal}
   $('aSalir').onclick=salir;
 }
-function reemplazar(nuevo,imgs){
+function borrarOpsJournal(jid){
+  var ops=ALL.ops.filter(function(o){return o.jid===jid}),refs=ops.map(function(o){return doc(db,'usuarios',uid,'ops',o.id)});
+  ops.forEach(function(o){(o.imgs||[]).forEach(function(i){refs.push(doc(db,'usuarios',uid,'imgs',i))})});
+  return lotes(refs,function(b,ref){b.delete(ref)}).then(function(){ALL.ops=ALL.ops.filter(function(o){return o.jid!==jid})})}
+function reemplazarTodo(x,imgs){
   return Promise.all([getDocs(collection(db,'usuarios',uid,'ops')),getDocs(collection(db,'usuarios',uid,'imgs'))]).then(function(r){
     var dels=[];r[0].forEach(function(d){dels.push(d.ref)});r[1].forEach(function(d){dels.push(d.ref)});
     return lotes(dels,function(b,ref){b.delete(ref)})}).then(function(){
     var ks=Object.keys(imgs||{});
     return lotes(ks,function(b,k){b.set(doc(db,'usuarios',uid,'imgs',k),{data:imgs[k]})})}).then(function(){
-    return lotes(nuevo.ops,function(b,o){b.set(doc(db,'usuarios',uid,'ops',o.id),JSON.parse(JSON.stringify(o)))})}).then(function(){
-    D=nuevo;D.ops=D.ops||[];D.notas=D.notas||{};D.cfg=Object.assign(cfgBase(),D.cfg||{});guardar()})}
+    var def=x.diarios[0].id;x.ops.forEach(function(o){if(!o.jid)o.jid=def});
+    return lotes(x.ops,function(b,o){b.set(doc(db,'usuarios',uid,'ops',o.id),JSON.parse(JSON.stringify(o)))})}).then(function(){
+    ALL={ops:x.ops,diarios:x.diarios,activo:x.activo,notas:x.notas||{},glob:x.glob||{}};if(!diarioActivo())ALL.activo=ALL.diarios[0].id;
+    vista();guardar()})}
+function importarComoJournal(x,imgs){
+  var c=Object.assign(cfgBase(),x.cfg||{}),d=nuevoDiario(c.cuentaNom||'Importado',c.cuenta,c.capital);d.contrato=c.contrato;d.pip=c.pip;d.simbolo=c.simbolo;
+  var ops=x.ops.map(function(o){var n=Object.assign({},o);n.id='o'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);n.jid=d.id;return n});
+  var ks=Object.keys(imgs||{});
+  return lotes(ks,function(b,k){b.set(doc(db,'usuarios',uid,'imgs',k),{data:imgs[k]})}).then(function(){
+    return lotes(ops,function(b,o){b.set(doc(db,'usuarios',uid,'ops',o.id),JSON.parse(JSON.stringify(o)))})}).then(function(){
+    sync();ALL.ops=ALL.ops.concat(ops);ALL.diarios.push(d);ALL.notas[d.id]=x.notas||{};activar(d.id)})}
 function subirLocal(){
   var x;try{x=JSON.parse(localStorage.getItem(PREF+String(user).toLowerCase()))}catch(e){}
   if(!x||!Array.isArray(x.ops)){alert('No hay datos locales válidos');return}
@@ -537,11 +592,11 @@ function subirLocal(){
   toast('Subiendo…');
   new Promise(function(ok){try{var r=indexedDB.open('journal-capturas',1);r.onupgradeneeded=function(){r.result.createObjectStore('imgs',{keyPath:'id'})};r.onsuccess=function(){try{var q=r.result.transaction('imgs','readonly').objectStore('imgs').getAll();q.onsuccess=function(){ok(q.result||[])};q.onerror=function(){ok([])}}catch(e){ok([])}};r.onerror=function(){ok([])}}catch(e){ok([])}}).then(function(all){
     var imgs={};all.filter(function(i){return i.u===String(user).toLowerCase()}).forEach(function(i){imgs[i.id]=i.data});
-    var ids={};D.ops.forEach(function(o){ids[o.id]=1});
+    var ids={};ALL.ops.forEach(function(o){ids[o.id]=1});
     var nuevas=x.ops.filter(function(o){return !ids[o.id]});
-    var m=Object.assign(nuevoD(),{ops:D.ops.concat(nuevas),cfg:Object.assign({},x.cfg||{},D.cfg),notas:Object.assign({},x.notas||{},D.notas)});
+    nuevas.forEach(function(o){o.jid=ALL.activo});
     var ks=Object.keys(imgs);
-    return lotes(ks,function(b,k){b.set(doc(db,'usuarios',uid,'imgs',k),{data:imgs[k]})}).then(function(){return lotes(nuevas,function(b,o){b.set(doc(db,'usuarios',uid,'ops',o.id),JSON.parse(JSON.stringify(o)))})}).then(function(){D=m;guardar();render();toast('Datos subidos a la nube: '+nuevas.length+' operaciones')})
+    return lotes(ks,function(b,k){b.set(doc(db,'usuarios',uid,'imgs',k),{data:imgs[k]})}).then(function(){return lotes(nuevas,function(b,o){b.set(doc(db,'usuarios',uid,'ops',o.id),JSON.parse(JSON.stringify(o)))})}).then(function(){ALL.ops=ALL.ops.concat(nuevas);var nn=x.notas||{};Object.keys(nn).forEach(function(k){if(!D.notas[k])D.notas[k]=nn[k]});refiltrar();guardar();render();toast('Datos subidos a la nube: '+nuevas.length+' operaciones')})
   }).catch(function(e){alert('No se pudo subir: '+msgErr(e))})}
 function bajar(n,t,m){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:m}));a.download=n;document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500)}
 
