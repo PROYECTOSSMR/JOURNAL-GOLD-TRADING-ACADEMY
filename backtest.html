@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Backtesting · Gold Trading Academy</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lightweight-charts/4.1.3/lightweight-charts.standalone.production.js"></script>
+<style>
+:root{--bg:#0e1116;--card:#171b22;--card2:#1e232c;--line:#2a313c;--tx:#e8ecf1;--mut:#8b95a5;--gold:#e5b94a;--up:#27c281;--dn:#ef5b5b;--r:14px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+h1,h2,h3{margin:0}
+.wrap{max-width:1300px;margin:0 auto;padding:12px 16px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.top h1{font-size:18px;color:var(--gold)}
+.top a{color:var(--mut);font-size:13px;text-decoration:none;margin-left:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.btn{background:var(--gold);color:#1a1405;border:0;border-radius:10px;padding:8px 12px;font-weight:600;cursor:pointer}
+.btn.sec{background:var(--card2);color:var(--tx);border:1px solid var(--line);font-weight:500}
+.btn.buy{background:var(--up);color:#06150e}.btn.sell{background:var(--dn);color:#1c0707}
+.btn.sm{padding:5px 9px;font-size:13px}.btn.on{outline:2px solid var(--gold)}
+.btn:disabled{opacity:.45;cursor:default}
+input,select{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%}
+label{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#chart{height:520px;width:100%}
+@media(max-width:900px){#chart{height:380px}}
+.mut{color:var(--mut)}.up{color:var(--up)}.dn{color:var(--dn)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.stats div{background:var(--card2);border-radius:10px;padding:8px}
+.stats b{display:block;font-size:16px}.stats span{font-size:12px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:5px 6px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--mut);font-weight:500}
+.tw{overflow-x:auto;max-height:240px;overflow-y:auto}
+.hide{display:none}
+.drop{border:2px dashed var(--line);border-radius:var(--r);padding:34px 16px;text-align:center;color:var(--mut);cursor:pointer}
+.drop:hover{border-color:var(--gold)}
+.err{color:var(--dn);font-size:13px;min-height:18px}
+.pie{text-align:center;color:var(--mut);font-size:12px;padding:14px}
+h3{font-size:14px;margin:10px 0 6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>Backtesting · Gold Trading Academy</h1><span class="mut" id="info"></span><a href="./">← Volver al journal</a></div>
+
+  <div id="vCarga" class="card">
+    <h3 style="margin-top:0">1. Carga tus datos históricos</h3>
+    <div class="drop" id="drop">📂 Toca para elegir el archivo CSV (o arrástralo aquí)<br><small>Se guarda en tu navegador; no se sube a ningún servidor.</small></div>
+    <input type="file" id="file" accept=".csv,.txt,.tsv" class="hide">
+    <div class="err" id="cErr"></div>
+    <p class="mut" style="font-size:13px;margin:10px 0 0">Cómo exportarlo en MetaTrader 5: menú <b>Ver → Símbolos → pestaña Barras</b>, elige <b>XAUUSD</b> y el marco <b>M1</b> (o M5), pulsa <b>Solicitar</b> con las fechas que quieras y luego <b>Exportar barras</b>. También acepta CSV con columnas fecha/hora, apertura, máximo, mínimo, cierre.</p>
+    <div id="guardados"></div>
+  </div>
+
+  <div id="vApp" class="hide">
+    <div class="layout">
+      <div class="card">
+        <div class="bar" id="tfBar"></div>
+        <div id="chart"></div>
+        <div class="bar" style="margin-top:8px">
+          <button class="btn" id="bPlay">▶ Reproducir</button>
+          <button class="btn sec" id="bStep">+1 vela</button>
+          <button class="btn sec" id="bStepTf">Siguiente vela del marco</button>
+          <select id="sSpeed" style="width:auto"><option value="1000">Lento</option><option value="400">Normal</option><option value="150" selected>Rápido</option><option value="50">Muy rápido</option><option value="15">Máximo</option></select>
+          <input type="datetime-local" id="goDate" style="width:auto"><button class="btn sec sm" id="bGo">Ir a</button>
+          <button class="btn sec sm" id="bNuevo">Cambiar datos</button>
+        </div>
+        <div class="mut" id="reloj" style="font-size:13px"></div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="g2"><div><label>Capital inicial ($)</label><input type="number" id="cap" value="5000"></div><div><label>Lotes</label><input type="number" id="lots" step="0.01" value="0.05"></div>
+          <div><label>Stop Loss (puntos de precio)</label><input type="number" id="slD" step="0.1" value="10"></div><div><label>Take Profit (puntos de precio)</label><input type="number" id="tpD" step="0.1" value="20"></div>
+          <div><label>Spread (precio)</label><input type="number" id="spr" step="0.01" value="0.20"></div><div><label>Comisión por lote ($)</label><input type="number" id="com" step="0.1" value="4"></div></div>
+          <div class="bar" style="margin-top:10px"><button class="btn buy" id="bBuy" style="flex:1">COMPRAR</button><button class="btn sell" id="bSell" style="flex:1">VENDER</button></div>
+          <div class="mut" style="font-size:12px">1 punto de precio en oro = 1 dólar de movimiento (con 1 lote ≈ $100). SL/TP vacíos = sin SL/TP.</div>
+          <div class="stats" id="st"></div>
+          <button class="btn sec sm" id="bCloseAll">Cerrar todas</button>
+          <button class="btn sec sm" id="bReset">Reiniciar sesión</button>
+          <button class="btn sec sm" id="bExp">Exportar operaciones (CSV)</button>
+        </div>
+        <div class="card" style="margin-top:12px">
+          <h3 style="margin-top:0">Posiciones abiertas</h3><div class="tw" id="abiertas"></div>
+          <h3>Operaciones cerradas</h3><div class="tw" id="cerradas"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="pie">© <span id="anio"></span> Gold Trading Academy · Todos los derechos reservados</div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var $=function(i){return document.getElementById(i)};
+$('anio').textContent=new Date().getFullYear();
+var TFS=[['M1',60],['M5',300],['M15',900],['M30',1800],['H1',3600],['H4',14400],['D1',86400]];
+var CONTRATO=100;
+
+// ---------- almacenamiento (IndexedDB) ----------
+function idb(){return new Promise(function(ok,ko){var r=indexedDB.open('bt-gold',1);r.onupgradeneeded=function(){r.result.createObjectStore('datos',{keyPath:'id'})};r.onsuccess=function(){ok(r.result)};r.onerror=function(){ko(r.error)}})}
+function idbPut(o){return idb().then(function(d){return new Promise(function(ok,ko){var t=d.transaction('datos','readwrite');t.objectStore('datos').put(o);t.oncomplete=ok;t.onerror=function(){ko(t.error)}})})}
+function idbGet(id){return idb().then(function(d){return new Promise(function(ok){var q=d.transaction('datos').objectStore('datos').get(id);q.onsuccess=function(){ok(q.result)};q.onerror=function(){ok(null)}})})}
+function idbAll(){return idb().then(function(d){return new Promise(function(ok){var q=d.transaction('datos').objectStore('datos').getAll();q.onsuccess=function(){ok(q.result||[])};q.onerror=function(){ok([])}})})}
+function idbDel(id){return idb().then(function(d){return new Promise(function(ok){var t=d.transaction('datos','readwrite');t.objectStore('datos').delete(id);t.oncomplete=ok})})}
+
+// ---------- lectura del CSV ----------
+function parseFecha(s){
+  s=String(s).trim();var m;
+  if(/^\d{9,13}$/.test(s)){var n=+s;return n>1e11?Math.floor(n/1000):n}
+  m=s.match(/^(\d{4})[.\-\/](\d{2})[.\-\/](\d{2})[ T]+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if(m)return Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0))/1000;
+  m=s.match(/^(\d{4})[.\-\/](\d{2})[.\-\/](\d{2})$/);
+  if(m)return Date.UTC(+m[1],m[2]-1,+m[3])/1000;
+  return NaN}
+function parseCSV(txt){
+  var lines=txt.replace(/^﻿/,'').split(/\r?\n/).filter(function(l){return l.trim()});
+  if(lines.length<20)throw new Error('El archivo tiene muy pocas filas');
+  var sep=lines[0].indexOf('\t')>=0?'\t':lines[0].indexOf(';')>=0?';':',';
+  var ini=/^[^\d]/.test(lines[0].replace(/^[<"']/,''))||/date|time|open|fecha/i.test(lines[0])?1:0;
+  var out=[],bad=0;
+  for(var i=ini;i<lines.length;i++){
+    var c=lines[i].split(sep).map(function(x){return x.replace(/["<>]/g,'').trim()}),t,k;
+    // MT5: fecha, hora, O, H, L, C ...   |   genérico: fechahora, O, H, L, C
+    t=parseFecha(c[0]);
+    if(isNaN(t)){bad++;continue}
+    if(/^\d{1,2}:\d{2}(:\d{2})?$/.test(c[1])){var hh=c[1].split(':');t+=(+hh[0])*3600+(+hh[1])*60+(+(hh[2]||0));k=2}else k=1;
+    var o=+c[k].replace(',','.'),h=+c[k+1].replace(',','.'),l=+c[k+2].replace(',','.'),cl=+c[k+3].replace(',','.');
+    if(!(o>0&&h>0&&l>0&&cl>0)){bad++;continue}
+    out.push([t,o,h,l,cl])}
+  if(out.length<20)throw new Error('No pude leer velas válidas. Revisa el formato del archivo.');
+  out.sort(function(a,b){return a[0]-b[0]});
+  var u=[out[0]];for(var j=1;j<out.length;j++)if(out[j][0]!==u[u.length-1][0])u.push(out[j]);
+  return u}
+function paso(d){var df=[];for(var i=1;i<Math.min(d.length,400);i++)df.push(d[i][0]-d[i-1][0]);df.sort(function(a,b){return a-b});return df[Math.floor(df.length/2)]||60}
+
+// ---------- estado ----------
+var D=null,baseTf=60,idx=0,tfSec=60,agg={},chart=null,serie=null,timer=null,lineas=[],ses=null,fileId=null;
+function nuevaSesion(){return {bal:+$('cap').value||5000,pos:[],cerr:[],n:0}}
+function fmt(n){return (n<0?'-':'')+'$'+Math.abs(n).toFixed(2)}
+function cls(n){return n>0?'up':n<0?'dn':''}
+function fechaTxt(t){var d=new Date(t*1000);return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0')+' '+String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0')}
+
+// ---------- agregación a marcos mayores ----------
+function agregar(tf){
+  if(agg[tf])return agg[tf];
+  var res=[],cur=null;
+  for(var i=0;i<D.length;i++){var b=D[i],k=Math.floor(b[0]/tf)*tf;
+    if(!cur||cur.t!==k){cur={t:k,i0:i,i1:i};res.push(cur)}else cur.i1=i}
+  agg[tf]=res;return res}
+function velaParcial(a,i){ // vela del marco con datos solo hasta idx i
+  var o=D[a.i0][1],h=-1e9,l=1e9;
+  for(var j=a.i0;j<=i;j++){if(D[j][2]>h)h=D[j][2];if(D[j][3]<l)l=D[j][3]}
+  return {time:a.t,open:o,high:h,low:l,close:D[i][4]}}
+function velaCompleta(a){return velaParcial(a,a.i1)}
+function bucketDe(A,i){var lo=0,hi=A.length-1;while(lo<hi){var m=(lo+hi+1)>>1;if(A[m].i0<=i)lo=m;else hi=m-1}return lo}
+function repintar(){
+  var A=agregar(tfSec),k=bucketDe(A,idx),from=Math.max(0,k-2500),data=[];
+  for(var j=from;j<k;j++)data.push(velaCompleta(A[j]));
+  data.push(velaParcial(A[k],idx));
+  serie.setData(data);
+  pintaLineas()}
+function actualizaUltima(){
+  var A=agregar(tfSec),k=bucketDe(A,idx);serie.update(velaParcial(A[k],idx))}
+
+// ---------- motor de operaciones ----------
+function entrar(dir){
+  if(!ses)return;var c=D[idx][4],sp=+$('spr').value||0,lots=+$('lots').value;
+  if(!(lots>0)){alert('Pon los lotes');return}
+  var sl=+$('slD').value,tp=+$('tpD').value,ent=dir==='BUY'?c+sp/2:c-sp/2;
+  ses.pos.push({id:++ses.n,dir:dir,lots:lots,ent:ent,sl:sl>0?(dir==='BUY'?ent-sl:ent+sl):null,tp:tp>0?(dir==='BUY'?ent+tp:ent-tp):null,t:D[idx][0],com:(+$('com').value||0)*lots});
+  guardaSes();pintaTodo()}
+function cerrar(p,precio,motivo,t){
+  var pl=(p.dir==='BUY'?precio-p.ent:p.ent-precio)*p.lots*CONTRATO-p.com;
+  ses.bal+=pl;ses.pos.splice(ses.pos.indexOf(p),1);
+  ses.cerr.push({id:p.id,dir:p.dir,lots:p.lots,ent:p.ent,sal:precio,pl:Math.round(pl*100)/100,motivo:motivo,t0:p.t,t1:t})}
+function revisa(j){ // evalúa SL/TP con la vela j
+  var b=D[j];ses.pos.slice().forEach(function(p){
+    if(p.dir==='BUY'){if(p.sl!=null&&b[3]<=p.sl)cerrar(p,p.sl,'SL',b[0]);else if(p.tp!=null&&b[2]>=p.tp)cerrar(p,p.tp,'TP',b[0])}
+    else{if(p.sl!=null&&b[2]>=p.sl)cerrar(p,p.sl,'SL',b[0]);else if(p.tp!=null&&b[3]<=p.tp)cerrar(p,p.tp,'TP',b[0])}})}
+function cierraManual(p){var sp=+$('spr').value||0,c=D[idx][4];cerrar(p,p.dir==='BUY'?c-sp/2:c+sp/2,'Manual',D[idx][0]);guardaSes();pintaTodo()}
+function avanzar(n,repaint){
+  var hasta=Math.min(D.length-1,idx+n);if(hasta===idx){parar();return false}
+  var A=agregar(tfSec),kAntes=bucketDe(A,idx);
+  for(var j=idx+1;j<=hasta;j++){idx=j;revisa(j)}
+  if(repaint||n>200||bucketDe(A,idx)-kAntes>1)repintar();else actualizaUltima();
+  pintaTodo(true);return true}
+
+// ---------- interfaz ----------
+function pintaLineas(){
+  lineas.forEach(function(l){serie.removePriceLine(l)});lineas=[];if(!ses)return;
+  ses.pos.forEach(function(p){
+    lineas.push(serie.createPriceLine({price:p.ent,color:'#e5b94a',lineWidth:1,lineStyle:2,title:p.dir+' #'+p.id}));
+    if(p.sl!=null)lineas.push(serie.createPriceLine({price:p.sl,color:'#ef5b5b',lineWidth:1,lineStyle:1,title:'SL'}));
+    if(p.tp!=null)lineas.push(serie.createPriceLine({price:p.tp,color:'#27c281',lineWidth:1,lineStyle:1,title:'TP'}))})}
+function flotante(){var c=D[idx][4];return ses.pos.reduce(function(a,p){return a+(p.dir==='BUY'?c-p.ent:p.ent-c)*p.lots*CONTRATO-p.com},0)}
+function pintaTodo(ligero){
+  if(!ses||!D)return;
+  var fl=flotante(),cer=ses.cerr,gan=cer.filter(function(x){return x.pl>0}),per=cer.filter(function(x){return x.pl<0});
+  var gw=gan.reduce(function(a,x){return a+x.pl},0),gl=per.reduce(function(a,x){return a+x.pl},0),cap=+$('cap').value||0;
+  var pf=gl?(gw/Math.abs(gl)).toFixed(2):(gw?'∞':'-');
+  $('st').innerHTML='<div><span>Balance</span><b>'+fmt(ses.bal)+'</b></div><div><span>Equidad</span><b class="'+cls(fl)+'">'+fmt(ses.bal+fl)+'</b></div>'+
+   '<div><span>Resultado cerrado</span><b class="'+cls(ses.bal-cap)+'">'+fmt(ses.bal-cap)+'</b></div><div><span>Flotante</span><b class="'+cls(fl)+'">'+fmt(fl)+'</b></div>'+
+   '<div><span>Operaciones</span><b>'+cer.length+'</b></div><div><span>Acierto · Factor ben.</span><b>'+(cer.length?(gan.length/cer.length*100).toFixed(0)+'%':'-')+' · '+pf+'</b></div>';
+  $('reloj').textContent='Vela actual (hora del broker): '+fechaTxt(D[idx][0])+' · Precio: '+D[idx][4].toFixed(2)+' · '+(idx+1)+' de '+D.length+' velas';
+  var h='';if(!ses.pos.length)h='<div class="mut" style="padding:6px">Sin posiciones abiertas.</div>';else{
+    h='<table><tr><th>#</th><th>Tipo</th><th>Lotes</th><th>Entrada</th><th>SL</th><th>TP</th><th>P/L</th><th></th></tr>';
+    ses.pos.forEach(function(p){var c=D[idx][4],pl=(p.dir==='BUY'?c-p.ent:p.ent-c)*p.lots*CONTRATO-p.com;
+      h+='<tr><td>'+p.id+'</td><td>'+p.dir+'</td><td>'+p.lots+'</td><td>'+p.ent.toFixed(2)+'</td><td>'+(p.sl!=null?p.sl.toFixed(2):'-')+'</td><td>'+(p.tp!=null?p.tp.toFixed(2):'-')+'</td><td class="'+cls(pl)+'">'+fmt(pl)+'</td><td><button class="btn sec sm" data-c="'+p.id+'">Cerrar</button></td></tr>'});
+    h+='</table>'}
+  $('abiertas').innerHTML=h;
+  var h2='';if(!cer.length)h2='<div class="mut" style="padding:6px">Aún no hay operaciones cerradas.</div>';else{
+    h2='<table><tr><th>#</th><th>Tipo</th><th>Entrada</th><th>Salida</th><th>Cierre</th><th>Resultado</th></tr>';
+    cer.slice().reverse().forEach(function(x){h2+='<tr><td>'+x.id+'</td><td>'+x.dir+'</td><td>'+x.ent.toFixed(2)+'</td><td>'+x.sal.toFixed(2)+'</td><td>'+x.motivo+'</td><td class="'+cls(x.pl)+'">'+fmt(x.pl)+'</td></tr>'});h2+='</table>'}
+  $('cerradas').innerHTML=h2;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-c]'),function(b){b.onclick=function(){var p=ses.pos.filter(function(q){return q.id===+b.getAttribute('data-c')})[0];if(p)cierraManual(p)}});
+  if(!ligero||true)pintaLineas()}
+function barraTf(){
+  $('tfBar').innerHTML='';
+  TFS.forEach(function(t){if(t[1]<baseTf)return;var b=document.createElement('button');b.className='btn sec sm'+(t[1]===tfSec?' on':'');b.textContent=t[0];
+    b.onclick=function(){tfSec=t[1];barraTf();repintar();chart.timeScale().scrollToRealTime()};$('tfBar').appendChild(b)})}
+function parar(){if(timer){clearInterval(timer);timer=null}$('bPlay').textContent='▶ Reproducir'}
+function play(){if(timer){parar();return}$('bPlay').textContent='⏸ Pausa';timer=setInterval(function(){avanzar(1)},+$('sSpeed').value)}
+function guardaSes(){try{localStorage.setItem('bt-ses-'+fileId,JSON.stringify({ses:ses,idx:idx,cap:$('cap').value}))}catch(e){}}
+
+function abrir(rec,reinicio){
+  D=rec.d;fileId=rec.id;baseTf=paso(D);agg={};tfSec=baseTf<=900?900:baseTf;
+  var g=null;try{g=JSON.parse(localStorage.getItem('bt-ses-'+fileId)||'null')}catch(e){}
+  if(g&&!reinicio){ses=g.ses;idx=Math.min(g.idx,D.length-1);$('cap').value=g.cap||5000}else{ses=nuevaSesion();idx=Math.min(D.length-1,Math.max(0,Math.floor(D.length*0.1)))}
+  $('vCarga').classList.add('hide');$('vApp').classList.remove('hide');
+  $('info').textContent=rec.nombre+' · '+fechaTxt(D[0][0])+' → '+fechaTxt(D[D.length-1][0]);
+  if(!chart){
+    chart=LightweightCharts.createChart($('chart'),{layout:{background:{color:'#171b22'},textColor:'#8b95a5'},grid:{vertLines:{color:'#232a34'},horzLines:{color:'#232a34'}},timeScale:{timeVisible:true,secondsVisible:false,borderColor:'#2a313c'},rightPriceScale:{borderColor:'#2a313c'},crosshair:{mode:0}});
+    serie=chart.addCandlestickSeries({upColor:'#27c281',downColor:'#ef5b5b',borderUpColor:'#27c281',borderDownColor:'#ef5b5b',wickUpColor:'#27c281',wickDownColor:'#ef5b5b'});
+    new ResizeObserver(function(){chart.applyOptions({width:$('chart').clientWidth})}).observe($('chart'))}
+  barraTf();repintar();chart.timeScale().scrollToRealTime();pintaTodo()}
+
+function cargarArchivo(f){
+  $('cErr').textContent='';var rd=new FileReader();
+  rd.onload=function(){try{var d=parseCSV(rd.result);var rec={id:'f'+Date.now().toString(36),nombre:f.name,d:d,creado:Date.now()};
+    idbPut(rec).then(function(){abrir(rec,true)}).catch(function(){abrir(rec,true)})}catch(e){$('cErr').textContent=e.message||'No se pudo leer el archivo'}};
+  rd.readAsText(f)}
+function listaGuardados(){
+  idbAll().then(function(all){
+    var h='';if(all.length){h='<h3>Datos guardados en este navegador</h3>';
+      all.forEach(function(r){h+='<div class="bar"><button class="btn sec" data-a="'+r.id+'">Abrir</button><span>'+r.nombre+'</span><span class="mut">'+r.d.length.toLocaleString()+' velas · '+fechaTxt(r.d[0][0]).slice(0,10)+' → '+fechaTxt(r.d[r.d.length-1][0]).slice(0,10)+'</span><button class="btn sec sm" data-x="'+r.id+'">Borrar</button></div>'})}
+    $('guardados').innerHTML=h;
+    Array.prototype.forEach.call($('guardados').querySelectorAll('[data-a]'),function(b){b.onclick=function(){idbGet(b.getAttribute('data-a')).then(function(r){if(r)abrir(r,false)})}});
+    Array.prototype.forEach.call($('guardados').querySelectorAll('[data-x]'),function(b){b.onclick=function(){if(confirm('¿Borrar estos datos del navegador?'))idbDel(b.getAttribute('data-x')).then(listaGuardados)}})})}
+
+$('drop').onclick=function(){$('file').click()};
+$('file').onchange=function(){if(this.files[0])cargarArchivo(this.files[0]);this.value=''};
+$('drop').ondragover=function(e){e.preventDefault()};
+$('drop').ondrop=function(e){e.preventDefault();if(e.dataTransfer.files[0])cargarArchivo(e.dataTransfer.files[0])};
+$('bPlay').onclick=play;
+$('bStep').onclick=function(){parar();avanzar(1)};
+$('bStepTf').onclick=function(){parar();var A=agregar(tfSec),k=bucketDe(A,idx);if(k+1<A.length)avanzar(A[k+1].i0-idx,true)};
+$('sSpeed').onchange=function(){if(timer){parar();play()}};
+$('bBuy').onclick=function(){entrar('BUY')};$('bSell').onclick=function(){entrar('SELL')};
+$('bCloseAll').onclick=function(){ses.pos.slice().forEach(function(p){var sp=+$('spr').value||0,c=D[idx][4];cerrar(p,p.dir==='BUY'?c-sp/2:c+sp/2,'Manual',D[idx][0])});guardaSes();pintaTodo()};
+$('bReset').onclick=function(){if(!confirm('¿Reiniciar la sesión? Se borran las operaciones de este backtest.'))return;parar();ses=nuevaSesion();guardaSes();pintaTodo()};
+$('bNuevo').onclick=function(){parar();guardaSes();$('vApp').classList.add('hide');$('vCarga').classList.remove('hide');listaGuardados()};
+$('bGo').onclick=function(){var v=$('goDate').value;if(!v)return;parar();var t=parseFecha(v.replace('T',' '));var lo=0,hi=D.length-1;while(lo<hi){var m=(lo+hi)>>1;if(D[m][0]<t)lo=m+1;else hi=m}
+  if(lo<idx){alert('Solo puedes avanzar en el tiempo, no retroceder (para no ver el futuro). Reinicia la sesión para volver al principio.');return}
+  avanzar(lo-idx,true)};
+$('cap').onchange=function(){if(ses&&!ses.cerr.length&&!ses.pos.length){ses.bal=+$('cap').value||5000;pintaTodo()}};
+$('bExp').onclick=function(){if(!ses||!ses.cerr.length){alert('No hay operaciones cerradas');return}
+  var r=['id,tipo,lotes,entrada,salida,motivo,apertura,cierre,resultado'];ses.cerr.forEach(function(x){r.push([x.id,x.dir,x.lots,x.ent.toFixed(2),x.sal.toFixed(2),x.motivo,fechaTxt(x.t0),fechaTxt(x.t1),x.pl].join(','))});
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([r.join('\n')],{type:'text/csv'}));a.download='backtest-operaciones.csv';a.click()};
+document.addEventListener('keydown',function(e){if(!D||/INPUT|SELECT/.test((e.target||{}).tagName))return;if(e.key===' '){e.preventDefault();play()}else if(e.key==='ArrowRight'){parar();avanzar(1)}});
+window.__bt={parseCSV:parseCSV};
+listaGuardados();
+})();
+</script>
+</body>
+</html>
