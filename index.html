@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Journal de Trading</title>
+<title>Journal Gold Trading Academy</title>
 <style>
 :root{--bg:#0e1116;--card:#171b22;--card2:#1e232c;--line:#2a313c;--tx:#e8ecf1;--mut:#8b95a5;--gold:#e5b94a;--up:#27c281;--dn:#ef5b5b;--r:14px}
 *{box-sizing:border-box}
@@ -71,6 +71,16 @@ svg text{fill:var(--mut);font-size:11px}
 .modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
 .modal .card{max-width:520px;width:100%;max-height:90vh;overflow:auto}
 .hide{display:none!important}
+#login{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#2a2410 0%,var(--bg) 62%)}
+#login .marca{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-weight:900;text-transform:uppercase;letter-spacing:.06em;line-height:1.02;font-size:clamp(46px,12.5vw,150px);color:rgba(229,185,74,.16);pointer-events:none;user-select:none;padding:16px}
+#login .marca span{display:block;white-space:nowrap}
+#login .marca .m1{font-size:clamp(56px,17vw,210px)}
+#login .marca .m2{font-size:clamp(18px,5.6vw,72px);letter-spacing:.1em;margin-top:.15em}
+#login .card{position:relative;z-index:1;background:rgba(23,27,34,.72)}
+.pie{text-align:center;font-size:12px;color:var(--mut);padding:18px 8px}
+#login .pie{position:absolute;left:0;right:0;bottom:0;z-index:1}
+@media(max-width:600px){#login .marca{justify-content:space-between;padding:36px 8px 70px}}
+.acad{text-align:center;font-size:12px;letter-spacing:.28em;color:var(--gold);font-weight:700;margin-top:-6px}
 .cbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-radius:var(--r);padding:10px 14px;margin-bottom:14px;border:1px solid var(--line);background:var(--card)}
 .cbar h2{font-size:17px;letter-spacing:.5px}
 .cbar select{width:auto;padding:7px 10px;font-size:13px}
@@ -91,8 +101,10 @@ svg text{fill:var(--mut);font-size:11px}
 <body>
 
 <div id="login">
+  <div class="marca" aria-hidden="true"><span class="m1">Journal</span><span class="m2">Gold Trading Academy</span></div>
   <div class="card">
     <h1>Journal de <span>Trading</span></h1>
+    <div class="acad">GOLD TRADING ACADEMY</div>
     <div class="seg" id="lTabs"><button type="button" class="on buy" id="lTIn">Entrar</button><button type="button" id="lTNew">Crear cuenta</button></div>
     <p class="mut" id="lInfo" style="margin:0;text-align:center;font-size:13px">Tus operaciones se guardan en la nube y las ves desde cualquier dispositivo.</p>
     <div><label>Usuario</label><input id="lUser" maxlength="20" placeholder="Ej: carlos_gold" autocomplete="username" autocapitalize="none"></div>
@@ -105,6 +117,7 @@ svg text{fill:var(--mut);font-size:11px}
     <button class="btn" id="lBtn">Entrar</button>
     <p class="mut" style="margin:0;text-align:center;font-size:12px">¿Olvidaste tu contraseña? Pídele ayuda al administrador.</p>
   </div>
+  <div class="pie">© <span class="anio">2026</span> Gold Trading Academy · Todos los derechos reservados</div>
 </div>
 
 <div id="espera" class="hide" style="min-height:100vh;display:none;align-items:center;justify-content:center;padding:16px">
@@ -141,6 +154,8 @@ svg text{fill:var(--mut);font-size:11px}
   <section id="v-ajustes" class="hide"></section>
 </div>
 
+<div class="pie" id="pieApp">© <span class="anio">2026</span> Gold Trading Academy · Todos los derechos reservados</div>
+
 <div id="modal" class="modal hide"><div class="card" id="modalBody"></div></div>
 
 <script type="module">
@@ -159,6 +174,7 @@ var FB={
   appId:"1:106942864827:web:abdd6d2ff5193b1a9af89e"
 };
 var ADMIN_UID='RzmhYB8ndpbslZ982ufSluTlxNG3';
+Array.prototype.forEach.call(document.querySelectorAll('.anio'),function(e){e.textContent=new Date().getFullYear()});
 var fbApp=initializeApp(FB),auth=getAuth(fbApp),db=getFirestore(fbApp);
 var $=function(id){return document.getElementById(id)};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
