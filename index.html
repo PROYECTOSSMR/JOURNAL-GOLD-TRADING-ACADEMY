@@ -160,6 +160,7 @@ svg text{fill:var(--mut);font-size:11px}
       <div class="tab" data-t="analisis">Análisis</div>
       <div class="tab" data-t="estrategias">Estrategias</div>
       <div class="tab" data-t="calendario">Calendario</div>
+      <div class="tab" data-t="global">Todos los journals</div>
       <div class="tab hide" data-t="usuarios" id="tUsu">Usuarios</div>
       <a class="tab" href="backtest.html" style="text-decoration:none;color:inherit">Backtest</a>
       <div class="tab" data-t="ajustes">Ajustes</div>
@@ -172,6 +173,7 @@ svg text{fill:var(--mut);font-size:11px}
   <section id="v-nueva" class="hide"></section>
   <section id="v-historial" class="hide"></section>
   <section id="v-analisis" class="hide"></section>
+  <section id="v-global" class="hide"></section>
   <section id="v-estrategias" class="hide"></section>
   <section id="v-calendario" class="hide"></section>
   <section id="v-usuarios" class="hide"></section>
@@ -370,8 +372,8 @@ function nuevoJournalForm(){
 function render(){
   pintaCuenta();
   Array.prototype.forEach.call($('tabs').children,function(el){el.classList.toggle('on',el.getAttribute('data-t')===tab)});
-  ['resumen','nueva','historial','analisis','estrategias','calendario','usuarios','ajustes'].forEach(function(t){$('v-'+t).classList.toggle('hide',t!==tab)});
-  ({resumen:vResumen,nueva:vNueva,historial:vHistorial,analisis:vAnalisis,estrategias:vEstrategias,calendario:vCalendario,usuarios:vUsuarios,ajustes:vAjustes})[tab]();
+  ['resumen','nueva','historial','analisis','estrategias','calendario','global','usuarios','ajustes'].forEach(function(t){$('v-'+t).classList.toggle('hide',t!==tab)});
+  ({resumen:vResumen,nueva:vNueva,historial:vHistorial,analisis:vAnalisis,estrategias:vEstrategias,calendario:vCalendario,global:vGlobal,usuarios:vUsuarios,ajustes:vAjustes})[tab]();
 }
 
 // ====== RESUMEN ======
@@ -426,6 +428,31 @@ function curva(ops){
    '<text x="4" y="'+(y(mx)+4)+'">'+Math.round(mx)+'</text><text x="4" y="'+(y(mn)+4)+'">'+Math.round(mn)+'</text></svg>';
 }
 
+// ====== TODOS LOS JOURNALS (vista combinada) ======
+var gFiltro='todos';
+function curvaG(ops,ini){
+  if(!ops.length)return '<div class="empty">Aún no hay operaciones.</div>';
+  var pts=[ini],a=ini;ops.forEach(function(o){a+=pnl(o);pts.push(a)});
+  var W=700,H=220,p=34,mn=Math.min.apply(null,pts),mx=Math.max.apply(null,pts);if(mx===mn){mx+=1;mn-=1}
+  var x=function(i){return p+i*(W-p-10)/Math.max(1,pts.length-1)},y=function(v){return H-22-(v-mn)/(mx-mn)*(H-40)};
+  var d=pts.map(function(v,i){return (i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)}).join(' '),c=pts[pts.length-1]>=pts[0]?'#27c281':'#ef5b5b',y0=y(ini);
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Curva de capital combinada"><line x1="'+p+'" x2="'+(W-10)+'" y1="'+y0+'" y2="'+y0+'" stroke="#2a313c" stroke-dasharray="4 4"/><path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="2.5"/><circle cx="'+x(pts.length-1)+'" cy="'+y(pts[pts.length-1])+'" r="4" fill="'+c+'"/><text x="4" y="'+(y(mx)+4)+'">'+Math.round(mx)+'</text><text x="4" y="'+(y(mn)+4)+'">'+Math.round(mn)+'</text></svg>'}
+function vGlobal(){
+  sync();var corto={fondeo:'Fondeo',real:'Real',demo:'Demo'};
+  var js=ALL.diarios.filter(function(d){return gFiltro==='todos'||d.tipo===gFiltro});
+  var ids={};js.forEach(function(d){ids[d.id]=1});
+  var ops=ALL.ops.filter(function(o){return ids[o.jid]}).sort(function(a,b){return (a.fecha+(a.hora||'')).localeCompare(b.fecha+(b.hora||''))});
+  var s=stats(ops),capI=js.reduce(function(t,d){return t+(+d.capital||0)},0);
+  var h='<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><b>Vista combinada de tus journals</b><select id="gFil" style="width:auto"><option value="todos">Todos los tipos</option><option value="real">Solo cuentas reales</option><option value="demo">Solo cuentas demo</option><option value="fondeo">Solo cuentas de fondeo</option></select><span class="mut">'+js.length+' journal'+(js.length===1?'':'s')+' · solo lectura</span></div></div>';
+  h+='<div class="stats">'+st('Balance combinado',fmt(capI+s.tot),cls(s.tot),'Capital inicial '+fmt(capI,0))+st('Resultado total',fmt(s.tot),cls(s.tot),s.n+' operaciones')+st('% de acierto',s.wr.toFixed(1)+'%','',s.w+' ganadas · '+s.l+' perdidas')+st('Factor de beneficio',s.pf===Infinity?'∞':s.pf.toFixed(2),'','ganancias / pérdidas')+st('Ganancia media',fmt(s.avgW),'up','por operación ganadora')+st('Pérdida media',fmt(s.avgL),'dn','por operación perdedora')+'</div>';
+  h+='<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:8px">Curva de capital combinada</h3>'+curvaG(ops,capI)+'</div>';
+  h+='<div class="card"><h3 style="margin-bottom:8px">Por journal</h3><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;color:var(--mut)"><th style="padding:6px">Journal</th><th>Ops</th><th>Resultado</th><th>% acierto</th><th>F. benef.</th><th>Balance</th></tr></thead><tbody>';
+  js.forEach(function(d){var o2=ops.filter(function(o){return o.jid===d.id}),q=stats(o2);
+    h+='<tr data-jid="'+d.id+'" style="cursor:pointer;border-top:1px solid var(--line)"><td style="padding:8px 6px"><b>'+esc(d.nombre||CT[d.tipo]||'Journal')+'</b> <span class="mut">· '+(corto[d.tipo]||'')+(d.simbolo?' · '+esc(d.simbolo):'')+'</span></td><td>'+q.n+'</td><td class="'+cls(q.tot)+'">'+fmt(q.tot)+'</td><td>'+(q.n?q.wr.toFixed(1)+'%':'-')+'</td><td>'+(q.n?(q.pf===Infinity?'∞':q.pf.toFixed(2)):'-')+'</td><td>'+fmt((+d.capital||0)+q.tot)+'</td></tr>'});
+  h+='</tbody></table></div><div class="mut" style="font-size:12px;margin-top:8px">Toca un journal para abrirlo. Los resultados se suman tal como están en cada journal (en dólares).</div></div>';
+  $('v-global').innerHTML=h;$('gFil').value=gFiltro;
+  $('gFil').onchange=function(){gFiltro=this.value;vGlobal()};
+  Array.prototype.forEach.call($('v-global').querySelectorAll('[data-jid]'),function(tr){tr.onclick=function(){tab='resumen';activar(tr.getAttribute('data-jid'))}})}
 // ====== NUEVA / EDITAR ======
 function vNueva(){
   var o=editId?D.ops.filter(function(x){return x.id===editId})[0]:null;
