@@ -381,16 +381,20 @@ function cargaAcademia(){
     if(!lista.length)return;$('acad').classList.remove('hide');
     $('acadL').innerHTML=lista.map(function(x,i){return '<div class="bar"><button class="btn" data-ac="'+i+'">Abrir</button><span>'+x.nombre.replace(/</g,'&lt;')+'</span>'+(x.nota?'<span class="mut">'+x.nota.replace(/</g,'&lt;')+'</span>':'')+'</div>'}).join('');
     Array.prototype.forEach.call($('acadL').querySelectorAll('[data-ac]'),function(bt){bt.onclick=function(){abreAcademia(lista[+bt.getAttribute('data-ac')],bt)}})}
+  var idx0=[];
   fetch(base+'index.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
-    var a=Array.isArray(j)?j:(j.archivos||[]);return a.filter(function(x){return x&&x.archivo}).map(function(x){return {archivo:x.archivo,nombre:x.nombre||nomBonito(x.archivo),nota:x.nota||''}})
-  }).catch(function(){return []}).then(function(a){
-    if(a.length){lista=a;pinta();return}
-    var m=location.hostname.match(/^([^.]+)\.github\.io$/),rp=location.pathname.split('/')[1];if(!m||!rp)return;
-    return fetch('https://api.github.com/repos/'+m[1]+'/'+rp+'/contents/datos').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
-      lista=j.filter(function(x){return x.type==='file'&&/\.(csv|txt|tsv)$/i.test(x.name)}).map(function(x){return {archivo:x.name,nombre:nomBonito(x.name),nota:x.size?(x.size/1048576).toFixed(1)+' MB':''}});pinta()}).catch(function(){})})}
+    var a=Array.isArray(j)?j:(j.archivos||[]);idx0=a.filter(function(x){return x&&x.archivo}).map(function(x){return {archivo:x.archivo,nombre:x.nombre||nomBonito(x.archivo),nota:x.nota||''}})
+  }).catch(function(){}).then(function(){
+    var m=location.hostname.match(/^([^.]+)\.github\.io$/),rp=location.pathname.split('/')[1];
+    if(m&&rp)return fetch('https://api.github.com/repos/'+m[1]+'/'+rp+'/contents/datos').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+      // lista REAL de la carpeta: lo que esté subido aparece y funciona, aunque el index.json tenga otro nombre
+      lista=j.filter(function(x){return x.type==='file'&&/\.(csv|txt|tsv)$/i.test(x.name)}).map(function(x){
+        var ix=idx0.filter(function(y){return y.archivo===x.name})[0],mb=x.size?(x.size/1048576).toFixed(1)+' MB':'';
+        return ix?{archivo:x.name,nombre:ix.nombre,nota:ix.nota||mb}:{archivo:x.name,nombre:nomBonito(x.name),nota:mb}})}).catch(function(){lista=idx0})
+    lista=idx0}).then(function(){if(!lista.length&&idx0.length)lista=idx0;pinta()})}
 function abreAcademia(x,bt){
   $('cErr').textContent='';var tx0=bt.textContent;bt.disabled=true;bt.textContent='Cargando…';
-  fetch(new URL('datos/'+encodeURIComponent(x.archivo),location.href).href,{cache:'no-cache'}).then(function(r){if(!r.ok)throw new Error('No se encontró el archivo '+x.archivo);return r.text()}).then(function(txt){
+  fetch(new URL('datos/'+encodeURIComponent(x.archivo),location.href).href,{cache:'no-cache'}).then(function(r){if(!r.ok)throw new Error('No se pudo descargar «'+x.archivo+'» (error '+r.status+'). Revisa que esté dentro de la carpeta datos del repositorio, con ese mismo nombre.');return r.text()}).then(function(txt){
     var d=parseCSV(txt),rec={id:'a_'+x.archivo,nombre:x.nombre,d:d,creado:Date.now()};
     return idbPut(rec).catch(function(){}).then(function(){abrir(rec,false)})
   }).catch(function(e){$('cErr').textContent=(e&&e.message)||'No se pudo cargar el archivo'}).then(function(){bt.disabled=false;bt.textContent=tx0})}
