@@ -105,7 +105,17 @@ h3{font-size:14px;margin:10px 0 6px}
  #dsel{left:4px;right:4px;flex-wrap:wrap}
 }
 @media(pointer:coarse){#dtb button{height:36px;min-height:36px}}
-</style><style>#cw.dibujando #chart,#cw.dibujando #chart *{touch-action:none!important}</style></head>
+</style><style>#cw.dibujando #chart,#cw.dibujando #chart *{touch-action:none!important}</style><style>
+.layout{grid-template-columns:minmax(0,1fr) var(--pw,370px)}.layout.nopanel{grid-template-columns:1fr}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+#rzH{height:16px;margin-top:4px;cursor:ns-resize;display:flex;align-items:center;justify-content:center;touch-action:none;border-radius:8px}
+#rzH i{width:70px;height:5px;border-radius:3px;background:var(--line)}#rzH:hover i,#rzH.on i{background:var(--gold)}
+#rzW{position:absolute;right:-11px;top:20%;bottom:20%;width:10px;cursor:ew-resize;display:flex;align-items:center;justify-content:center;touch-action:none;z-index:30}
+#rzW i{width:5px;height:70px;border-radius:3px;background:var(--line)}#rzW:hover i,#rzW.on i{background:var(--gold)}
+.layout.nopanel #rzW{display:none}
+@media(max-width:900px){#rzW{display:none}}
+#vApp.fs #rzH,#vApp.fs #rzW{display:none}
+</style></head>
 <body>
 <div class="wrap">
   <div class="top"><h1>Backtesting · Gold Trading Academy</h1><span class="mut" id="info"></span><a href="./">← Volver al journal</a></div>
@@ -775,6 +785,26 @@ document.addEventListener('fullscreenchange',function(){if(!document.fullscreenE
 $('bFs').onclick=function(){setFS(!$('vApp').classList.contains('fs'))};
 function setPanel(oculto){document.querySelector('.layout').classList.toggle('nopanel',oculto);$('bPan').textContent=oculto?'⇤ Mostrar panel':'⇥ Ocultar panel';try{localStorage.setItem('bt-panel',oculto?'1':'0')}catch(e){}}
 $('bPan').onclick=function(){setPanel(!document.querySelector('.layout').classList.contains('nopanel'))};
+// ---- tamaño del gráfico ajustable (alto y ancho) ----
+(function(){
+  var ch=$('chart'),card=$('chartCard'),lay=document.querySelector('.layout');
+  var hH=document.createElement('div');hH.id='rzH';hH.title='Arrastra hacia abajo o arriba para cambiar la altura del gráfico (doble clic: tamaño original)';hH.innerHTML='<i></i>';
+  $('cw').parentNode.insertAdjacentElement('afterend',hH);
+  var hW=document.createElement('div');hW.id='rzW';hW.title='Arrastra hacia los lados para cambiar el ancho del gráfico (doble clic: tamaño original)';hW.innerHTML='<i></i>';card.appendChild(hW);
+  function altoSet(h){h=Math.max(280,Math.min(2400,Math.round(h)));ch.style.height=h+'px';try{localStorage.setItem('bt-alto',h)}catch(e){}}
+  function anchoSet(w){w=Math.max(300,Math.min(720,Math.round(w)));lay.style.setProperty('--pw',w+'px');try{localStorage.setItem('bt-pw',w)}catch(e){}}
+  try{var a=+localStorage.getItem('bt-alto');if(a>=280)ch.style.height=a+'px';var w=+localStorage.getItem('bt-pw');if(w>=300)lay.style.setProperty('--pw',w+'px')}catch(e){}
+  function arrastre(el,mover){el.addEventListener('pointerdown',function(e){e.preventDefault();el.classList.add('on');try{el.setPointerCapture(e.pointerId)}catch(x){}
+    var x0=e.clientX,y0=e.clientY,h0=ch.clientHeight,w0=document.querySelector('.layout>div:last-child').getBoundingClientRect().width;
+    function mv(ev){mover(ev.clientX-x0,ev.clientY-y0,h0,w0)}
+    function up(){el.classList.remove('on');el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up)}
+    el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)})}
+  arrastre(hH,function(dx,dy,h0){altoSet(h0+dy)});
+  arrastre(hW,function(dx,dy,h0,w0){anchoSet(w0-dx)});
+  hH.ondblclick=function(){ch.style.height='';try{localStorage.removeItem('bt-alto')}catch(e){}};
+  hW.ondblclick=function(){lay.style.removeProperty('--pw');try{localStorage.removeItem('bt-pw')}catch(e){}};
+})();
+
 $('bBuy2').onclick=function(){entrar('BUY')};$('bSell2').onclick=function(){entrar('SELL')};
 try{if(localStorage.getItem('bt-panel')==='1')setPanel(true)}catch(e){}
 pintaBarra();requestAnimationFrame(loopDib);setTimeout(function(){if($('bEsc')){$('bEsc').style.outline=escLibre?'2px solid var(--gold)':''}},0);
@@ -788,7 +818,7 @@ function enviarJournal(){
   M.textContent='Enviando…';$('bEnv').disabled=true;
   window.__enviar({nombre:nombre,capital:+$('cap').value||5000,ops:ops}).then(function(){c.enviado=true;guardaSes();M.className='msg up';M.textContent='✔ Enviado: '+ops.length+' operaciones. Abre el journal y elige "'+nombre+'" en el selector de cuentas.'})
   .catch(function(e){var m=e&&e.message;M.className='msg dn';M.textContent=m==='NOSESION'?'Primero abre el journal e inicia sesión (en este mismo navegador) y vuelve aquí.':m==='PERFIL'?'Abre el journal una vez para actualizar tu cuenta y vuelve a intentar.':'No se pudo enviar: '+(m||e)}).then(function(){$('bEnv').disabled=false})}
-window.__bt={cuenta:function(){var r=cuentaRes();return r==null?null:fmtCuenta(r)},IND:function(){return IND},cand:function(){return cand},calcFVG:calcFVG,apar:function(){return APAR},dibuja:function(){dibuja()},parseCSV:parseCSV,px:function(){return D[idx][4]},t2l:t2l,l2t:l2t,pt2xy:pt2xy,xy2pt:xy2pt,vis:function(){return vis},parcial:function(p,x){parcial(p,x)},y:function(p){return serie.priceToCoordinate(p)},ses:function(){return ses}};
+window.__bt={serie:function(){return serie},chart:function(){return chart},cuenta:function(){var r=cuentaRes();return r==null?null:fmtCuenta(r)},IND:function(){return IND},cand:function(){return cand},calcFVG:calcFVG,apar:function(){return APAR},dibuja:function(){dibuja()},parseCSV:parseCSV,px:function(){return D[idx][4]},t2l:t2l,l2t:l2t,pt2xy:pt2xy,xy2pt:xy2pt,vis:function(){return vis},parcial:function(p,x){parcial(p,x)},y:function(p){return serie.priceToCoordinate(p)},ses:function(){return ses}};
 listaGuardados();cargaAcademia();
 })();
 </script>
