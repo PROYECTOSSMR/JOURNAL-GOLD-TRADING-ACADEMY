@@ -1,6 +1,6 @@
 // Service worker · Journal Gold Trading Academy
 // Sube el número de VERSION cada vez que publiques una versión nueva de la app.
-var VERSION = 'jgta-v10';
+var VERSION = 'jgta-v11';
 var SHELL = ['./', './index.html', './backtest.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -8,7 +8,7 @@ self.addEventListener('install', function (e) {
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k !== VERSION; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(ks.filter(function (k) { return k.indexOf('jgta-') === 0 && k !== VERSION; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener('fetch', function (e) {
