@@ -1,0 +1,16 @@
+REGLA NUEVA PARA LAS SEÑALES DE COPY TRADING
+=============================================
+Pégala DENTRO de:  match /databases/{database}/documents { ... }
+junto a tus reglas actuales (no borres las que ya tienes), y pulsa "Publicar".
+
+    match /senales/{id} {
+      allow read: if request.auth != null && (
+        request.auth.uid == 'RzmhYB8ndpbslZ982ufSluTlxNG3' ||
+        get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.estado == 'activo');
+      allow write: if request.auth != null &&
+        request.auth.uid == 'RzmhYB8ndpbslZ982ufSluTlxNG3';
+    }
+
+Qué hace:
+- Solo los usuarios aprobados (estado "activo") y tú pueden LEER las señales.
+- Solo tú (administrador) puedes PUBLICAR, cerrar o borrar señales.
