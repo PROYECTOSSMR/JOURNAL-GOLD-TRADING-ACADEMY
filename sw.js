@@ -1,17 +1,45 @@
-// Mis Cuentas - service worker. Siempre intenta traer la version nueva; usa la copia guardada solo sin internet.
-const CACHE = 'mis-cuentas-v1';
-self.addEventListener('install', e => {
-  self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', './index.html', './manifest.webmanifest', './icon-192.png'])).catch(() => {}));
+// Service worker · Journal Gold Trading Academy
+// Sube el número de VERSION cada vez que publiques una versión nueva de la app.
+var VERSION = 'jgta-v10';
+var SHELL = ['./', './index.html', './backtest.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+
+self.addEventListener('install', function (e) {
+  e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
 });
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('mis-cuentas-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+self.addEventListener('activate', function (e) {
+  e.waitUntil(caches.keys().then(function (ks) {
+    return Promise.all(ks.filter(function (k) { return k !== VERSION; }).map(function (k) { return caches.delete(k); }));
+  }).then(function () { return self.clients.claim(); }));
 });
-self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  e.respondWith(
-    fetch(e.request).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); return r; })
-      .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
-  );
+self.addEventListener('fetch', function (e) {
+  var req = e.request;
+  if (req.method !== 'GET') return;
+  var url = new URL(req.url);
+  // Datos en vivo de Firebase (Auth / Firestore): nunca se guardan en caché
+  if (/googleapis\.com|firebaseio\.com|firebaseapp\.com/.test(url.host) && url.host !== 'www.gstatic.com') return;
+  var misma = url.origin === self.location.origin;
+  var libFirebase = url.host === 'www.gstatic.com' && url.pathname.indexOf('/firebasejs/') === 0;
+  if (!misma && !libFirebase) return;
+  // Datos de la academia (CSV): siempre la versión más nueva si hay internet
+  if (misma && url.pathname.indexOf('/datos/') !== -1) {
+    e.respondWith(fetch(req).then(function (r) { if (r && r.ok) { var cp = r.clone(); caches.open(VERSION).then(function (c) { c.put(req, cp); }); } return r; }).catch(function () { return caches.match(req); }));
+    return;
+  }
+  // Páginas: primero la red (para recibir actualizaciones), si no hay internet, la copia guardada
+  if (req.mode === 'navigate' || (misma && /\.html?$/.test(url.pathname))) {
+    e.respondWith(fetch(req).then(function (r) {
+      var cp = r.clone(); caches.open(VERSION).then(function (c) { c.put(req, cp); }); return r;
+    }).catch(function () {
+      return caches.match(req).then(function (m) { return m || caches.match('./index.html'); });
+    }));
+    return;
+  }
+  // Lo demás (iconos, librerías de Firebase): copia guardada y se actualiza en segundo plano
+  e.respondWith(caches.match(req).then(function (m) {
+    var red = fetch(req).then(function (r) {
+      if (r && r.ok) { var cp = r.clone(); caches.open(VERSION).then(function (c) { c.put(req, cp); }); }
+      return r;
+    }).catch(function () { return m; });
+    return m || red;
+  }));
 });
