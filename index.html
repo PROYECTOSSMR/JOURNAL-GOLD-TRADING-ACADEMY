@@ -279,6 +279,7 @@ a.tab:hover{color:var(--tx)!important}
       <div class="tab" data-t="calendario">Calendario</div>
       <div class="tab" data-t="global">Todos los journals</div>
       <div class="tab" data-t="copy" id="tCopy">Copy Trading</div>
+      <div class="tab" data-t="reglas">Reglas</div>
       <div class="tab hide" data-t="usuarios" id="tUsu">Usuarios</div>
       <a class="tab" href="backtest.html" style="text-decoration:none;color:inherit">Backtest</a>
       <div class="tab" data-t="ajustes">Ajustes</div>
@@ -293,6 +294,7 @@ a.tab:hover{color:var(--tx)!important}
   <section id="v-analisis" class="hide"></section>
   <section id="v-global" class="hide"></section>
   <section id="v-copy" class="hide"></section>
+  <section id="v-reglas" class="hide"></section>
   <section id="v-estrategias" class="hide"></section>
   <section id="v-calendario" class="hide"></section>
   <section id="v-usuarios" class="hide"></section>
@@ -348,15 +350,26 @@ var ALL=null;
 function cfgBase(){return {capital:1000,contrato:100,pip:0.1,simbolo:'XAUUSD',imgMax:1200,imgQ:0.75,cuenta:'fondeo',cuentaNom:''}}
 function reglasBase(){return {on:false,obj:10,dia:5,tot:10,tipo:'estatica',base:'capital',fija:false,ini:'',dias:0,nota:'',plantilla:''}}
 var PLANT={
- apex25e:{n:'Apex 25K · EOD (cierre diario)',cap:25000,obj:6,dia:2,tot:4,tipo:'trailing',base:'capital',fija:true,dias:30,
-  nota:'Apex 25K EOD: objetivo $1,500 · pérdida máxima $1,000 (trailing, se calcula al cierre del día) · límite diario $500 · máx. 4 minis (40 micros) · 30 días · sin mínimo de días ni regla de consistencia en la evaluación.'},
- apex50e:{n:'Apex 50K · EOD (cierre diario)',cap:50000,obj:6,dia:2,tot:4,tipo:'trailing',base:'capital',fija:true,dias:30,
-  nota:'Apex 50K EOD: objetivo $3,000 · pérdida máxima $2,000 (trailing, se calcula al cierre del día) · límite diario $1,000 · máx. 6 minis (60 micros) · 30 días · sin mínimo de días ni regla de consistencia en la evaluación.'},
- apex25i:{n:'Apex 25K · Intradía',cap:25000,obj:6,dia:0,tot:4,tipo:'trailing',base:'capital',fija:true,dias:30,
-  nota:'Apex 25K Intradía: objetivo $1,500 · pérdida máxima $1,000 (trailing en tiempo real, cuenta también el flotante) · sin límite diario · máx. 4 minis (40 micros) · 30 días · sin mínimo de días.'},
- apex50i:{n:'Apex 50K · Intradía',cap:50000,obj:6,dia:0,tot:4,tipo:'trailing',base:'capital',fija:true,dias:30,
-  nota:'Apex 50K Intradía: objetivo $3,000 · pérdida máxima $2,000 (trailing en tiempo real, cuenta también el flotante) · sin límite diario · máx. 6 minis (60 micros) · 30 días · sin mínimo de días.'}
+ apex25e:{n:'Apex 25K · Evaluación EOD',cap:25000,obj:6,dia:2,tot:4,tipo:'trailing',base:'capital',fija:'obj',dias:30,
+  nota:'Evaluación EOD 25K: objetivo $1,500 · pérdida máxima $1,000 (trailing, se calcula al cierre del día) · límite diario $500 · máx. 4 minis (40 micros) · 30 días · sin mínimo de días ni consistencia.'},
+ apex50e:{n:'Apex 50K · Evaluación EOD',cap:50000,obj:6,dia:2,tot:4,tipo:'trailing',base:'capital',fija:'obj',dias:30,
+  nota:'Evaluación EOD 50K: objetivo $3,000 · pérdida máxima $2,000 (trailing, se calcula al cierre del día) · límite diario $1,000 · máx. 6 minis (60 micros) · 30 días · sin mínimo de días ni consistencia.'},
+ apex25i:{n:'Apex 25K · Evaluación Intradía',cap:25000,obj:6,dia:0,tot:4,tipo:'trailing',base:'capital',fija:'obj',dias:30,
+  nota:'Evaluación Intradía 25K: objetivo $1,500 · pérdida máxima $1,000 (trailing en tiempo real, cuenta también el flotante) · sin límite diario · máx. 4 minis (40 micros) · 30 días · sin mínimo de días.'},
+ apex50i:{n:'Apex 50K · Evaluación Intradía',cap:50000,obj:6,dia:0,tot:4,tipo:'trailing',base:'capital',fija:'obj',dias:30,
+  nota:'Evaluación Intradía 50K: objetivo $3,000 · pérdida máxima $2,000 (trailing en tiempo real, cuenta también el flotante) · sin límite diario · máx. 6 minis (60 micros) · 30 días · sin mínimo de días.'},
+ apex25pe:{n:'Apex 25K · Cuenta fondeada (PA) EOD',cap:25000,obj:0,dia:2,tot:4,tipo:'trailing',base:'capital',fija:'cien',dias:0,pa:1,
+  nota:'PA EOD 25K: pérdida máxima $1,000 (se fija en $25,100) · límite diario desde $500 (sube con los niveles de escalado) · máx. 2 contratos con escalado · retiro: 5 días con ≥ $100, balance mínimo $26,600 · consistencia 50 % · mínimo $500 · máx. 6 retiros.'},
+ apex50pe:{n:'Apex 50K · Cuenta fondeada (PA) EOD',cap:50000,obj:0,dia:2,tot:4,tipo:'trailing',base:'capital',fija:'cien',dias:0,pa:1,
+  nota:'PA EOD 50K: pérdida máxima $2,000 (se fija en $50,100) · límite diario desde $1,000 (sube con los niveles de escalado) · máx. 4 contratos con escalado · retiro: 5 días con ≥ $250, balance mínimo $52,600 · consistencia 50 % · mínimo $500 · máx. 6 retiros.'},
+ apex25pi:{n:'Apex 25K · Cuenta fondeada (PA) Intradía',cap:25000,obj:0,dia:0,tot:4,tipo:'trailing',base:'capital',fija:'cien',dias:0,pa:1,
+  nota:'PA Intradía 25K: pérdida máxima $1,000 (trailing en tiempo real, se fija en $25,100) · máx. 2 contratos con escalado · retiro: 5 días con ≥ $100, balance mínimo $26,600 · consistencia 50 % · mínimo $500 · máx. 6 retiros. Confirma en Apex si aplica límite diario.'},
+ apex50pi:{n:'Apex 50K · Cuenta fondeada (PA) Intradía',cap:50000,obj:0,dia:0,tot:4,tipo:'trailing',base:'capital',fija:'cien',dias:0,pa:1,
+  nota:'PA Intradía 50K: pérdida máxima $2,000 (trailing en tiempo real, se fija en $50,100) · máx. 4 contratos con escalado · retiro: 5 días con ≥ $200, balance mínimo $52,600 · consistencia 50 % · mínimo $500 · máx. 6 retiros. Confirma en Apex si aplica límite diario.'}
 };
+function aplicaPlant(k){var x=PLANT[k];if(!x)return;
+  D.cfg.capital=x.cap;D.cfg.reglas={on:true,obj:x.obj,dia:x.dia,tot:x.tot,tipo:x.tipo,base:x.base,fija:x.fija||'',ini:x.pa?'':hoyStr(),dias:x.dias||0,plantilla:k,nota:x.nota};
+  guardar();pintaCuenta();tab='resumen';render();toast('Reglas aplicadas a este journal')}
 function nuevoDiario(nombre,tipo,capital,id){return {id:id||('j'+Date.now().toString(36)+Math.random().toString(36).slice(2,4)),nombre:nombre||'',tipo:tipo||'fondeo',capital:(capital==null||isNaN(capital))?1000:capital,contrato:100,pip:0.1,simbolo:'XAUUSD'}}
 function diarioActivo(){return ALL.diarios.filter(function(d){return d.id===ALL.activo})[0]}
 function vista(){
@@ -501,9 +514,49 @@ function nuevoJournalForm(){
 function render(){
   pintaCuenta();
   Array.prototype.forEach.call($('tabs').children,function(el){el.classList.toggle('on',el.getAttribute('data-t')===tab)});
-  ['resumen','nueva','historial','analisis','estrategias','calendario','global','copy','usuarios','ajustes'].forEach(function(t){$('v-'+t).classList.toggle('hide',t!==tab)});
-  ({resumen:vResumen,nueva:vNueva,historial:vHistorial,analisis:vAnalisis,estrategias:vEstrategias,calendario:vCalendario,global:vGlobal,copy:vCopy,usuarios:vUsuarios,ajustes:vAjustes})[tab]();
+  ['resumen','nueva','historial','analisis','estrategias','calendario','global','copy','reglas','usuarios','ajustes'].forEach(function(t){$('v-'+t).classList.toggle('hide',t!==tab)});
+  ({resumen:vResumen,nueva:vNueva,historial:vHistorial,analisis:vAnalisis,estrategias:vEstrategias,calendario:vCalendario,global:vGlobal,copy:vCopy,reglas:vReglas,usuarios:vUsuarios,ajustes:vAjustes})[tab]();
 }
+
+
+// ====== REGLAS (referencia de fondeo) ======
+function vReglas(){
+  var T=function(cab,filas){return '<div style="overflow-x:auto"><table><thead><tr><th></th>'+cab.map(function(c){return '<th>'+c+'</th>'}).join('')+'</tr></thead><tbody>'+filas.map(function(f){return '<tr><td style="font-weight:600;color:var(--tx)">'+f[0]+'</td>'+f.slice(1).map(function(c){return '<td>'+c+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>'};
+  var btn=function(k,t){return '<button class="btn sec sm" data-pl="'+k+'">'+t+'</button>'};
+  var h='<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:4px">Apex Trader Funding · cuentas 25K y 50K</h3>'+
+   '<p class="mut" style="margin:0;font-size:13px">Resumen de las reglas publicadas en el centro de ayuda de Apex (programa 2026, EOD e Intradía). Apex las cambia con frecuencia: confirma siempre en tu cuenta antes de operar.</p></div>'+
+   '<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:10px">Evaluación</h3>'+
+   T(['25K EOD','50K EOD','25K Intradía','50K Intradía'],[
+    ['Objetivo de ganancia','$1,500','$3,000','$1,500','$3,000'],
+    ['Pérdida máxima (trailing)','$1,000','$2,000','$1,000','$2,000'],
+    ['Cuándo se calcula','Al cierre del día','Al cierre del día','Tiempo real (con flotante)','Tiempo real (con flotante)'],
+    ['Límite de pérdida diaria','$500','$1,000','No tiene','No tiene'],
+    ['Contratos máximos','4 minis / 40 micros','6 minis / 60 micros','4 minis / 40 micros','6 minis / 60 micros'],
+    ['Plazo','30 días','30 días','30 días','30 días'],
+    ['Días mínimos','Ninguno','Ninguno','Ninguno','Ninguno'],
+    ['Consistencia','No aplica','No aplica','No aplica','No aplica']])+
+   '<p class="mut" style="margin:10px 0 0;font-size:12.5px">Tras pasar la evaluación tienes 7 días para activar la cuenta fondeada (PA).</p></div>'+
+   '<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:10px">Cuenta fondeada (PA) y retiros</h3>'+
+   T(['25K EOD','50K EOD','25K Intradía','50K Intradía'],[
+    ['Pérdida máxima','$1,000','$2,000','$1,000','$2,000'],
+    ['El límite deja de subir en','$25,100','$50,100','$25,100','$50,100'],
+    ['Contratos máximos (con escalado)','2','4','2','4'],
+    ['Límite de pérdida diaria','Desde $500, escala','Desde $1,000, escala','Confirmar en Apex','Confirmar en Apex'],
+    ['Días para retirar','5 días con ≥ $100','5 días con ≥ $250','5 días con ≥ $100','5 días con ≥ $200'],
+    ['Red de seguridad','$26,100','$52,100','$26,100','$52,100'],
+    ['Balance mínimo para pedir retiro','$26,600','$52,600','$26,600','$52,600'],
+    ['Consistencia en retiros (ganancia total)','Ningún día ≥ 50 %','Ningún día ≥ 50 %','Ningún día ≥ 50 %','Ningún día ≥ 50 %'],
+    ['Retiro mínimo / máximo de retiros','$500 / 6','$500 / 6','$500 / 6','$500 / 6']])+
+   '<p class="mut" style="margin:10px 0 0;font-size:12.5px">El reparto de ganancias es del 100 % en los retiros aprobados; algunas guías indican 90/10 después de los primeros $25,000 de ganancia. Confírmalo en Apex.</p></div>'+
+   '<div class="card"><h3 style="margin-bottom:6px">Usar estas reglas en este journal</h3>'+
+   '<p class="mut" style="margin:0 0 12px;font-size:13px">Al aplicar una plantilla se cambia el capital inicial y las reglas de <b>este</b> journal. Si quieres conservar el actual, crea antes un journal nuevo (arriba, "+ Nuevo journal").</p>'+
+   '<div style="display:grid;gap:12px"><div><div class="mut" style="font-size:12.5px;margin-bottom:6px">Evaluación</div><div style="display:flex;flex-wrap:wrap;gap:8px">'+
+   btn('apex25e','25K EOD')+btn('apex50e','50K EOD')+btn('apex25i','25K Intradía')+btn('apex50i','50K Intradía')+'</div></div>'+
+   '<div><div class="mut" style="font-size:12.5px;margin-bottom:6px">Cuenta fondeada (PA)</div><div style="display:flex;flex-wrap:wrap;gap:8px">'+
+   btn('apex25pe','25K EOD')+btn('apex50pe','50K EOD')+btn('apex25pi','25K Intradía')+btn('apex50pi','50K Intradía')+'</div></div></div></div>';
+  $('v-reglas').innerHTML=h;
+  Array.prototype.forEach.call($('v-reglas').querySelectorAll('[data-pl]'),function(b){b.onclick=function(){var k=b.getAttribute('data-pl'),x=PLANT[k];
+    if(confirm('Aplicar «'+x.n+'» a este journal?\n\nEl capital inicial pasará a $'+x.cap.toLocaleString('en-US')+' y se activará el panel de reglas.'))aplicaPlant(k)}})}
 
 // ====== RESUMEN ======
 function vResumen(){
@@ -534,15 +587,16 @@ function panelFondeo(){
   var balIni=cap+ops.filter(function(o){return o.fecha<hoy}).reduce(function(a,o){return a+pnl(o)},0);
   var baseDia=r.base==='balance'?balIni:cap,limDia=baseDia*r.dia/100,usoDia=pHoy<0&&limDia>0?-pHoy/limDia:0;
   var objM=cap*r.obj/100,limTot=cap*r.tot/100;
-  var ref=r.tipo==='trailing'?peak:cap;
-  if(r.tipo==='trailing'&&r.fija)ref=Math.min(ref,cap+objM+limTot); /* el límite deja de subir al llegar al objetivo */
+  var ref=r.tipo==='trailing'?peak:cap,fv=r.fija===true?'obj':(r.fija||''),tope=fv==='cien'?100:objM; /* el límite deja de subir: al objetivo (evaluación) o en capital + $100 (cuenta fondeada) */
+  if(r.tipo==='trailing'&&fv)ref=Math.min(ref,cap+tope+limTot);
   var perd=Math.max(0,ref-bal),usoTot=limTot>0?perd/limTot:0,piso=ref-limTot;
   var gan=bal-cap,prog=objM>0?Math.max(0,gan)/objM:0;
   var est=function(u){return u>=1?'bad':u>=0.8?'warn':'ok'};
-  var h='<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:10px">Reglas de fondeo'+(r.plantilla&&PLANT[r.plantilla]?' · '+PLANT[r.plantilla].n:'')+'</h3><div class="reglas">'+
-   barraR('Objetivo de ganancia',prog,fmt(gan)+' de '+fmt(objM,0)+' ('+r.obj+'% de '+fmt(cap,0)+')',prog>=1?'ok':'ok',prog>=1?'✔ Objetivo alcanzado':(prog*100).toFixed(0)+'% del objetivo');
+  var h='<div class="card" style="margin-bottom:14px"><h3 style="margin-bottom:10px">Reglas de fondeo'+(r.plantilla&&PLANT[r.plantilla]?' · '+PLANT[r.plantilla].n:'')+'</h3><div class="reglas">';
+  if(r.obj>0)h+=barraR('Objetivo de ganancia',prog,fmt(gan)+' de '+fmt(objM,0)+' ('+r.obj+'% de '+fmt(cap,0)+')',prog>=1?'ok':'ok',prog>=1?'✔ Objetivo alcanzado':(prog*100).toFixed(0)+'% del objetivo');
+  else h+=barraR('Ganancia acumulada',0,fmt(gan)+' desde el capital inicial '+fmt(cap,0),'ok','Sin objetivo (cuenta fondeada)');
   if(r.dia>0)h+=barraR('Pérdida diaria',usoDia,'Hoy '+fmt(pHoy)+' · límite '+fmt(-limDia,0)+' ('+r.dia+'%)',est(usoDia),usoDia>=1?'⛔ Límite diario superado':usoDia>=0.8?'⚠ Cerca del límite diario':(usoDia*100).toFixed(0)+'% del límite usado');
-  h+=barraR('Pérdida total'+(r.tipo==='trailing'?' (trailing'+(r.fija&&peak>=cap+objM+limTot?', ya fijo':'')+')':''),usoTot,'Mínimo permitido '+fmt(piso,0)+' · balance '+fmt(bal),est(usoTot),usoTot>=1?'⛔ Límite total superado':usoTot>=0.8?'⚠ Cerca del límite total':(usoTot*100).toFixed(0)+'% del límite usado');
+  h+=barraR('Pérdida total'+(r.tipo==='trailing'?' (trailing'+(fv&&peak>=cap+tope+limTot?', ya fijo':'')+')':''),usoTot,'Mínimo permitido '+fmt(piso,0)+' · balance '+fmt(bal),est(usoTot),usoTot>=1?'⛔ Límite total superado':usoTot>=0.8?'⚠ Cerca del límite total':(usoTot*100).toFixed(0)+'% del límite usado');
   if(r.ini&&r.dias>0){
     var t0=new Date(r.ini+'T00:00:00'),t1=new Date(hoy+'T00:00:00'),trans=Math.max(0,Math.round((t1-t0)/864e5)),restan=r.dias-trans,usoT=trans/r.dias;
     h+=barraR('Plazo de la evaluación',Math.min(usoT,1),'Día '+(trans+1)+' de '+r.dias+' · inicio '+r.ini,restan<0?'bad':restan<=5?'warn':'ok',restan<0?'⛔ Plazo vencido':restan<=5?'⚠ Quedan '+restan+' día'+(restan===1?'':'s'):'Quedan '+restan+' días')}
@@ -898,7 +952,7 @@ function vAjustes(){
    '<div><label>Pérdida diaria máxima (%)</label><input type="number" step="0.1" id="aRegDia" value="'+D.cfg.reglas.dia+'"></div>'+
    '<div><label>Pérdida total máxima (%)</label><input type="number" step="0.1" id="aRegTot" value="'+D.cfg.reglas.tot+'"></div>'+
    '<div><label>Tipo de pérdida total</label><select id="aRegTipo"><option value="estatica"'+(D.cfg.reglas.tipo==='estatica'?' selected':'')+'>Estática (desde el capital inicial)</option><option value="trailing"'+(D.cfg.reglas.tipo==='trailing'?' selected':'')+'>Trailing (desde el balance máximo)</option></select></div>'+
-   '<div class="full"><label style="display:flex;gap:8px;align-items:center;color:var(--tx);font-size:14px"><input type="checkbox" id="aRegFija" style="width:auto"'+(D.cfg.reglas.fija?' checked':'')+'> En trailing, el límite deja de subir al llegar al objetivo (como en las evaluaciones de Apex)</label></div>'+
+   '<div class="full"><label>El límite trailing deja de subir…</label><select id="aRegFija">'+[['','Nunca (sigue al balance máximo)'],['obj','Al llegar al objetivo (evaluación Apex)'],['cien','En capital inicial + $100 (cuenta fondeada Apex)']].map(function(x){var fv=D.cfg.reglas.fija===true?'obj':(D.cfg.reglas.fija||'');return '<option value="'+x[0]+'"'+(fv===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></div>'+
    '<div><label>Inicio de la evaluación</label><input type="date" id="aRegIni" value="'+esc(D.cfg.reglas.ini||'')+'"></div>'+
    '<div><label>Días permitidos (0 = sin plazo)</label><input type="number" id="aRegDias" min="0" value="'+(D.cfg.reglas.dias||0)+'"></div>'+
    '<div class="full"><label>Base de la pérdida diaria</label><select id="aRegBase"><option value="capital"'+(D.cfg.reglas.base==='capital'?' selected':'')+'>Capital inicial</option><option value="balance"'+(D.cfg.reglas.base==='balance'?' selected':'')+'>Balance al inicio del día</option></select></div>'+
@@ -918,10 +972,10 @@ function vAjustes(){
     reauthenticateWithCredential(u,EmailAuthProvider.credential(u.email,a)).then(function(){return updatePassword(u,nw)}).then(function(){$('pA').value='';$('pN').value='';toast('Contraseña cambiada')}).catch(function(e){E.textContent=(e&&(e.code==='auth/invalid-credential'||e.code==='auth/wrong-password'))?'La contraseña actual no es correcta':msgErr(e)})};
   var aplicandoPl=false;
   $('aRegPl').onchange=function(){var k=this.value,x=PLANT[k];if(!x)return;aplicandoPl=true;
-    $('aCap').value=x.cap;$('aRegOn').checked=true;$('aRegObj').value=x.obj;$('aRegDia').value=x.dia;$('aRegTot').value=x.tot;$('aRegTipo').value=x.tipo;$('aRegBase').value=x.base;$('aRegFija').checked=!!x.fija;$('aRegDias').value=x.dias||0;
-    if(!$('aRegIni').value)$('aRegIni').value=hoyStr();aplicandoPl=false;toast('Plantilla aplicada: revisa y pulsa Guardar ajustes')};
+    $('aCap').value=x.cap;$('aRegOn').checked=true;$('aRegObj').value=x.obj;$('aRegDia').value=x.dia;$('aRegTot').value=x.tot;$('aRegTipo').value=x.tipo;$('aRegBase').value=x.base;$('aRegFija').value=x.fija||'';$('aRegDias').value=x.dias||0;
+    $('aRegIni').value=x.pa?'':($('aRegIni').value||hoyStr());aplicandoPl=false;toast('Plantilla aplicada: revisa y pulsa Guardar ajustes')};
   ['aRegObj','aRegDia','aRegTot','aRegTipo','aRegBase','aRegFija','aRegDias'].forEach(function(id){$(id).addEventListener('input',function(){if(!aplicandoPl)$('aRegPl').value=''})});
-  $('aGuardar').onclick=function(){D.cfg.cuenta=$('aCta').value;D.cfg.cuentaNom=$('aCtaNom').value.trim();D.cfg.capital=parseFloat($('aCap').value)||0;D.cfg.simbolo=$('aSim').value.trim()||'XAUUSD';D.cfg.contrato=parseFloat($('aCon').value)||100;D.cfg.pip=parseFloat($('aPip').value)||0.1;var plK=$('aRegPl').value;D.cfg.reglas={on:$('aRegOn').checked,obj:parseFloat($('aRegObj').value)||0,dia:parseFloat($('aRegDia').value)||0,tot:parseFloat($('aRegTot').value)||0,tipo:$('aRegTipo').value,base:$('aRegBase').value,fija:$('aRegFija').checked,ini:$('aRegIni').value||'',dias:parseInt($('aRegDias').value,10)||0,plantilla:plK,nota:PLANT[plK]?PLANT[plK].nota:''};D.cfg.imgMax=parseInt($('aImgMax').value,10);D.cfg.imgQ=parseFloat($('aImgQ').value);guardar();pintaCuenta();toast('Ajustes guardados')};
+  $('aGuardar').onclick=function(){D.cfg.cuenta=$('aCta').value;D.cfg.cuentaNom=$('aCtaNom').value.trim();D.cfg.capital=parseFloat($('aCap').value)||0;D.cfg.simbolo=$('aSim').value.trim()||'XAUUSD';D.cfg.contrato=parseFloat($('aCon').value)||100;D.cfg.pip=parseFloat($('aPip').value)||0.1;var plK=$('aRegPl').value;D.cfg.reglas={on:$('aRegOn').checked,obj:parseFloat($('aRegObj').value)||0,dia:parseFloat($('aRegDia').value)||0,tot:parseFloat($('aRegTot').value)||0,tipo:$('aRegTipo').value,base:$('aRegBase').value,fija:$('aRegFija').value,ini:$('aRegIni').value||'',dias:parseInt($('aRegDias').value,10)||0,plantilla:plK,nota:PLANT[plK]?PLANT[plK].nota:''};D.cfg.imgMax=parseInt($('aImgMax').value,10);D.cfg.imgQ=parseFloat($('aImgQ').value);guardar();pintaCuenta();toast('Ajustes guardados')};
   $('aNewJ').onclick=nuevoJournalForm;
   if($('aDelJ'))$('aDelJ').onclick=function(){var n=D.cfg.cuentaNom||CT[D.cfg.cuenta];if(confirm('¿Eliminar el journal "'+n+'" con todas sus operaciones y capturas? No se puede deshacer.')&&confirm('¿Segura/o? Descarga una copia antes si no lo has hecho.')){toast('Eliminando…');var id=ALL.activo;borrarOpsJournal(id).then(function(){ALL.diarios=ALL.diarios.filter(function(d){return d.id!==id});delete ALL.notas[id];ALL.activo=ALL.diarios[0].id;vista();guardar();tab='resumen';render();toast('Journal eliminado')}).catch(function(e){alert('No se pudo eliminar: '+msgErr(e))})}};
   $('aUso').textContent=ALL.ops.reduce(function(t,o){return t+(o.imgs?o.imgs.length:0)},0)+' capturas guardadas en la nube';
