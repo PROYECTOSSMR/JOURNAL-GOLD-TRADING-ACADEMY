@@ -707,8 +707,8 @@ document.addEventListener('keydown',function(e){if(!ses||/INPUT|SELECT|TEXTAREA/
 // ====== INDICADORES ======
 var IND={ma:[{on:true,tipo:'EMA',n:20,c:'#e5b94a'},{on:false,tipo:'EMA',n:50,c:'#5aa9ff'},{on:false,tipo:'EMA',n:200,c:'#b48cff'},{on:false,tipo:'SMA',n:100,c:'#27c281'}],
   bb:{on:false,n:20,k:2,c:'#8b95a5'},vw:{on:false,c:'#ff9f43'},rsi:{on:false,n:14},
-  fvg:{on:false,min:0.5,mit:'completo',showMit:false,ext:true,max:25,up:'#27c281',dn:'#ef5b5b',tfs:[0],txt:true,fmt:'FVG {tf}',fs:11}};
-try{var gi=JSON.parse(localStorage.getItem('bt-ind')||'null');if(gi){IND.ma=gi.ma||IND.ma;['bb','vw','rsi','fvg'].forEach(function(k){IND[k]=Object.assign(IND[k],gi[k]||{})})}}catch(e){}
+  fvg:{on:false,min:0.5,mit:'cierre',showMit:false,ext:true,max:25,up:'#27c281',dn:'#ef5b5b',tfs:[0],txt:true,fmt:'FVG {tf}',fs:11}};
+try{var gi=JSON.parse(localStorage.getItem('bt-ind')||'null');if(gi){IND.ma=gi.ma||IND.ma;['bb','vw','rsi','fvg'].forEach(function(k){IND[k]=Object.assign(IND[k],gi[k]||{})});if(IND.fvg.v!==2){IND.fvg.mit='cierre';IND.fvg.v=2}}}catch(e){}
 var indS={ma:[],bb:null,vw:null,rsi:null},fvgKey='',fvgCache=[];
 function smaArr(C,n){var o=[],s=0;for(var i=0;i<C.length;i++){s+=C[i].close;if(i>=n)s-=C[i-n].close;if(i>=n-1)o.push({time:C[i].time,value:s/n})}return o}
 function emaArr(C,n){var o=[],k=2/(n+1),e=null,s=0;for(var i=0;i<C.length;i++){var c=C[i].close;if(i<n){s+=c;if(i===n-1){e=s/n;o.push({time:C[i].time,value:e})}}else{e=c*k+e*(1-k);o.push({time:C[i].time,value:e})}}return o}
@@ -739,11 +739,11 @@ var FVG_TFS=[[0,'Marco actual'],[300,'5M'],[900,'15M'],[1800,'30M'],[3600,'1H'],
 function velasTF(tf){var A=agregar(tf),k=bucketDe(A,idx),from=Math.max(0,k-1200),key=fileId+'|'+tf,c=fvgC[key]||(fvgC[key]={}),out=[];
   for(var j=from;j<k;j++)out.push(c[j]||(c[j]=velaCompleta(A[j])));
   var n=out.length;out.push(velaParcial(A[k],idx));return {C:out,n:n}}
-function gapsDe(C,nForm,tf){var F=IND.fvg,out=[];
+function gapsDe(C,nForm,tf,nCerr){var F=IND.fvg,out=[];
   for(var i=2;i<nForm;i++){var c1=C[i-2],c3=C[i],top,bot,up;
     if(c3.low>c1.high){up=true;bot=c1.high;top=c3.low}else if(c3.high<c1.low){up=false;top=c1.low;bot=c3.high}else continue;
     if(top-bot<F.min)continue;var mj=-1;
-    for(var j=i+1;j<C.length;j++){var c=C[j],m;
+    for(var j=i+1;j<(F.mit==='cierre'?nCerr:C.length);j++){var c=C[j],m;
       if(F.mit==='toque')m=up?c.low<=top:c.high>=bot;else if(F.mit==='cierre')m=up?c.close<bot:c.close>top;else m=up?c.low<=bot:c.high>=top;
       if(m){mj=j;break}}
     out.push({t0:c1.time,t1:mj>=0?C[mj].time:null,i0:i-2,i1:mj,top:top,bot:bot,up:up,tf:tf})}
@@ -753,8 +753,8 @@ function calcFVG(){var F=IND.fvg;if(!F.on||cand.length<3)return [];var lc=cand[c
   var tfs=[],seen={};(F.tfs&&F.tfs.length?F.tfs:[0]).forEach(function(x){var r=x||tfSec;if(r>=baseTf&&!seen[r]){seen[r]=1;tfs.push(r)}});
   var key=tfSec+'|'+tfs.join(',')+'|'+idx+'|'+cand.length+'|'+lc.close+'|'+lc.high+'|'+lc.low+'|'+F.min+F.mit+F.showMit+F.max;if(key===fvgKey)return fvgCache;
   var all=[];tfs.forEach(function(tf){
-    if(tf===tfSec)all=all.concat(gapsDe(cand,cand.length,tf));
-    else{var v=velasTF(tf);all=all.concat(gapsDe(v.C,v.n,tf))}});
+    if(tf===tfSec)all=all.concat(gapsDe(cand,cand.length,tf,tf===baseTf?cand.length:cand.length-1));
+    else{var v=velasTF(tf);all=all.concat(gapsDe(v.C,v.n,tf,tf===baseTf?v.C.length:v.n))}});
   all.sort(function(a,b){return b.tf-a.tf});
   fvgCache=all;fvgKey=key;return fvgCache}
 function pintaFVG(pw,ph){if(!IND.fvg.on||!cand.length)return;var F=IND.fvg,ts=chart.timeScale(),bw=ts.options&&ts.options().barSpacing?ts.options().barSpacing:6;
@@ -775,7 +775,7 @@ function indHTML(){var h='<b>Medias móviles</b>';
    '<div style="margin:6px 0 2px;font-size:12px" class="mut">Temporalidades a mostrar</div><div class="prow" style="flex-wrap:wrap;gap:4px 12px">'+FVG_TFS.map(function(x){return '<label style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" class="fvtf" value="'+x[0]+'"'+((F.tfs||[0]).indexOf(x[0])>=0?' checked':'')+'>'+x[1]+'</label>'}).join('')+'</div>'+
    '<div class="prow"><input type="checkbox" id="fvtx"'+(F.txt?' checked':'')+'><label>Texto dentro del recuadro</label><input type="text" id="fvfm" value="'+String(F.fmt||'').replace(/"/g,'&quot;')+'" style="width:110px" title="Usa {tf} para la temporalidad, {tipo} y {tam}"><input type="number" id="fvfs" min="8" max="24" value="'+(F.fs||11)+'" style="width:56px" title="Tamaño del texto"></div>'+
    '<div class="prow"><label>Tamaño mín. (puntos)</label><input type="number" id="fvm" step="0.1" min="0" value="'+F.min+'"></div>'+
-   '<div class="prow"><label>Se mitiga con</label><select id="fvt"><option value="toque"'+(F.mit==='toque'?' selected':'')+'>Primer toque</option><option value="completo"'+(F.mit==='completo'?' selected':'')+'>Llenado completo (mecha)</option><option value="cierre"'+(F.mit==='cierre'?' selected':'')+'>Cierre al otro lado</option></select></div>'+
+   '<div class="prow"><label>Se mitiga con</label><select id="fvt"><option value="toque"'+(F.mit==='toque'?' selected':'')+'>Primer toque</option><option value="completo"'+(F.mit==='completo'?' selected':'')+'>Llenado completo (mecha)</option><option value="cierre"'+(F.mit==='cierre'?' selected':'')+'>Vela cerrada al otro lado (como TradingView)</option></select></div>'+
    '<div class="prow"><input type="checkbox" id="fvs"'+(F.showMit?' checked':'')+'><label>Mostrar ya mitigados</label></div><div class="prow"><input type="checkbox" id="fve"'+(F.ext?' checked':'')+'><label>Extender a la derecha</label></div><div class="prow"><label>Máx. a mostrar</label><input type="number" id="fvx" min="1" max="200" value="'+F.max+'"></div>'+
    '<p class="mut" style="font-size:11px;margin:6px 0 0">Marca varias temporalidades para ver, por ejemplo, los FVG de 1H y 4H sobre un gráfico de 5M. Solo se usan velas ya formadas hasta la vela actual (sin ver el futuro). En el texto: {tf} = temporalidad (1H), {tipo} = alcista/bajista, {tam} = tamaño.</p>';
   return h}
@@ -783,7 +783,7 @@ function leeInd(){var g=function(i){return $(i)};
   IND.ma.forEach(function(m,i){m.on=g('ma'+i+'on').checked;m.tipo=g('ma'+i+'t').value;m.n=Math.max(2,parseInt(g('ma'+i+'n').value,10)||20);m.c=g('ma'+i+'c').value});
   IND.bb={on:g('bbon').checked,n:Math.max(2,parseInt(g('bbn').value,10)||20),k:parseFloat(g('bbk').value)||2,c:g('bbc').value};
   IND.vw={on:g('vwon').checked,c:g('vwc').value};IND.rsi={on:g('rsion').checked,n:Math.max(2,parseInt(g('rsin').value,10)||14)};
-  IND.fvg={on:g('fvon').checked,min:Math.max(0,parseFloat(g('fvm').value)||0),mit:g('fvt').value,showMit:g('fvs').checked,ext:g('fve').checked,max:Math.max(1,parseInt(g('fvx').value,10)||25),up:g('fvu').value,dn:g('fvd').value,tfs:Array.prototype.map.call(document.querySelectorAll('.fvtf:checked'),function(x){return +x.value}),txt:g('fvtx').checked,fmt:g('fvfm').value,fs:Math.max(8,Math.min(24,parseInt(g('fvfs').value,10)||11))};if(!IND.fvg.tfs.length)IND.fvg.tfs=[0];
+  IND.fvg={v:2,on:g('fvon').checked,min:Math.max(0,parseFloat(g('fvm').value)||0),mit:g('fvt').value,showMit:g('fvs').checked,ext:g('fve').checked,max:Math.max(1,parseInt(g('fvx').value,10)||25),up:g('fvu').value,dn:g('fvd').value,tfs:Array.prototype.map.call(document.querySelectorAll('.fvtf:checked'),function(x){return +x.value}),txt:g('fvtx').checked,fmt:g('fvfm').value,fs:Math.max(8,Math.min(24,parseInt(g('fvfs').value,10)||11))};if(!IND.fvg.tfs.length)IND.fvg.tfs=[0];
   try{localStorage.setItem('bt-ind',JSON.stringify(IND))}catch(e){}aplicaInd()}
 // ====== APARIENCIA ======
 var PRESETS={oscuro:{bg:'#171b22',grid:'#232a34',txt:'#8b95a5',up:'#27c281',dn:'#ef5b5b'},tv:{bg:'#131722',grid:'#1e222d',txt:'#b2b5be',up:'#26a69a',dn:'#ef5350'},claro:{bg:'#ffffff',grid:'#e6e9ee',txt:'#4a5160',up:'#089981',dn:'#f23645'},negro:{bg:'#000000',grid:'#1a1a1a',txt:'#9aa0aa',up:'#00e676',dn:'#ff1744'}};
