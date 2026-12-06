@@ -209,13 +209,15 @@ h3{font-size:14px;margin:10px 0 6px}
           <div class="g2" style="margin-top:6px"><div><label>Hora de inicio de cada día</label><input type="time" id="horaDia" value="10:00" title="Hora del broker a la que arranca cada día operativo con «Siguiente día»"></div><div style="display:flex;align-items:flex-end"><button class="btn sec sm" id="diaOk" style="width:100%">⏭ Siguiente día</button></div></div>
           <div class="msg mut" id="iniMsg" style="margin:4px 0 8px">La hora es la del broker (la misma que ves en el reloj).</div>
           <div class="g2"><div><label>Capital inicial ($)</label><input type="number" id="cap" value="5000"></div><div><label>Lotes</label><input type="number" id="lots" step="0.01" value="0.05"></div>
-          <div><label>Stop Loss (puntos de precio)</label><input type="number" id="slD" step="0.1" value="10"></div><div><label>Take Profit (puntos de precio)</label><input type="number" id="tpD" step="0.1" value="20"></div>
+          <div class="full" style="grid-column:1/3"><label>Unidad de SL, TP y break-even</label><select id="uni"><option value="0.1">Pips (1 pip = 0,10 de precio)</option><option value="1">Puntos de precio ($1)</option></select></div>
+          <div><label id="lSL">Stop Loss (pips)</label><input type="number" id="slD" step="1" value="100"></div><div><label id="lTP">Take Profit (pips)</label><input type="number" id="tpD" step="1" value="200"></div>
+          <div class="full mut" id="uniEq" style="grid-column:1/3;font-size:12px;margin:-4px 0 2px"></div>
           <div><label>SL en precio (opcional)</label><div class="pxr"><input type="number" id="slP" step="0.01" placeholder="ej. 2030.50"><button class="btn sec sm" id="slPick" title="Fijar el SL con un clic en el gráfico">📍</button></div></div><div><label>TP en precio (opcional)</label><div class="pxr"><input type="number" id="tpP" step="0.01" placeholder="ej. 2045.00"><button class="btn sec sm" id="tpPick" title="Fijar el TP con un clic en el gráfico">📍</button></div></div>
           <div><label>Spread (precio)</label><input type="number" id="spr" step="0.01" value="0.20"></div><div><label>Comisión por lote ($)</label><input type="number" id="com" step="0.1" value="4"></div>
           <div><label>Tipo de orden</label><select id="ordTipo"><option value="mkt">Mercado (ya)</option><option value="lim">Límite</option><option value="stp">Stop</option></select></div><div><label>Precio de la orden</label><div class="pxr"><input type="number" id="ordPx" step="0.01" placeholder="solo límite / stop"><button class="btn sec sm" id="ordPick" title="Fijar el precio de entrada con un clic en el gráfico">📍</button></div></div>
-          <div class="full" style="grid-column:1/3"><label>Mover SL a break-even automáticamente tras ganar (puntos)</label><input type="number" id="beAt" step="0.1" placeholder="vacío = desactivado"></div></div>
+          <div class="full" style="grid-column:1/3"><label id="lBE">Mover SL a break-even automáticamente tras ganar (pips)</label><input type="number" id="beAt" step="0.1" placeholder="vacío = desactivado"></div></div>
           <div class="bar" style="margin-top:10px"><button class="btn buy" id="bBuy" style="flex:1">COMPRAR</button><button class="btn sell" id="bSell" style="flex:1">VENDER</button></div>
-          <div class="mut" style="font-size:12px">1 punto de precio en oro = 1 dólar de movimiento (con 1 lote ≈ $100). SL/TP vacíos = sin SL/TP. Si escribes el <b>precio</b> del SL o TP, ese precio manda sobre los puntos. Toca 📍 y haz clic en el gráfico, o <b>arrastra las líneas</b> de entrada, SL y TP.</div>
+          <div class="mut" style="font-size:12px"><b>1 pip = 0,10 de precio</b> y 1 punto de precio = $1 de movimiento (con 1 lote ≈ $100 por punto). SL/TP vacíos = sin SL/TP. Si escribes el <b>precio</b> del SL o TP, ese precio manda sobre los puntos. Toca 📍 y haz clic en el gráfico, o <b>arrastra las líneas</b> de entrada, SL y TP.</div>
           <div class="stats" id="st"></div>
           <button class="btn sec sm" id="bCloseAll">Cerrar todas</button>
           <button class="btn sec sm" id="bReset">Reiniciar sesión</button>
@@ -313,10 +315,19 @@ function lp(c){return {time:c.time,value:c.close}}
 // ---------- motor de operaciones ----------
 function abrirPos(dir,ent,lots,slD,tpD,beAt,comLot,t){
   ses.pos.push({id:++ses.n,dir:dir,lots:lots,ent:ent,sl:slD>0?(dir==='BUY'?ent-slD:ent+slD):null,tp:tpD>0?(dir==='BUY'?ent+tpD:ent-tpD):null,beAt:beAt>0?beAt:0,be:false,t:t,com:comLot*lots})}
+var UNI=0.1;try{UNI=+localStorage.getItem('bt-uni')||0.1}catch(e){}
+function uniTxt(){var u=UNI===1?'puntos':'pips';$('lSL').textContent='Stop Loss ('+u+')';$('lTP').textContent='Take Profit ('+u+')';$('lBE').textContent='Mover SL a break-even automáticamente tras ganar ('+u+')';
+  $('slD').step=$('tpD').step=$('beAt').step=UNI===1?'0.1':'1';
+  var l=+$('lots').value||0,sl=(+$('slD').value||0)*UNI,tp=(+$('tpD').value||0)*UNI;
+  $('uniEq').textContent=(sl?'SL = '+sl.toFixed(2)+' de precio = $'+(sl*l*CONTRATO).toFixed(0):'SL: sin stop')+'  ·  '+(tp?'TP = '+tp.toFixed(2)+' de precio = $'+(tp*l*CONTRATO).toFixed(0):'TP: sin take profit')+'  (con '+l+' lotes)'}
+$('uni').value=String(UNI);
+(function(){if(UNI===1){['slD','tpD'].forEach(function(k){$(k).value=(+$(k).value*0.1)})}uniTxt()})();
+$('uni').onchange=function(){var n=+this.value,f=UNI/n;['slD','tpD','beAt'].forEach(function(k){var v=$(k).value;if(v!=='')$(k).value=Math.round(v*f*100)/100});UNI=n;try{localStorage.setItem('bt-uni',String(n))}catch(e){}uniTxt()};
+['slD','tpD','lots'].forEach(function(k){$(k).addEventListener('input',uniTxt)});
 function entrar(dir){
   if(!ses)return;var c=D[idx][4],sp=+$('spr').value||0,lots=+$('lots').value,tipo=$('ordTipo').value;
   if(!(lots>0)){alert('Pon los lotes');return}
-  var slD=+$('slD').value,tpD=+$('tpD').value,beAt=+$('beAt').value||0,cl=+$('com').value||0,slP=+$('slP').value||0,tpP=+$('tpP').value||0;
+  var slD=(+$('slD').value||0)*UNI,tpD=(+$('tpD').value||0)*UNI,beAt=(+$('beAt').value||0)*UNI,cl=+$('com').value||0,slP=+$('slP').value||0,tpP=+$('tpP').value||0;
   var entR=tipo==='mkt'?(dir==='BUY'?c+sp/2:c-sp/2):(+$('ordPx').value||c);
   if(slP>0){if(dir==='BUY'?slP>=entR:slP<=entR){alert('El SL en precio no es válido: en una '+(dir==='BUY'?'compra va POR DEBAJO':'venta va POR ENCIMA')+' de la entrada ('+entR.toFixed(2)+').');return}slD=Math.abs(entR-slP)}
   if(tpP>0){if(dir==='BUY'?tpP<=entR:tpP>=entR){alert('El TP en precio no es válido: en una '+(dir==='BUY'?'compra va POR ENCIMA':'venta va POR DEBAJO')+' de la entrada ('+entR.toFixed(2)+').');return}tpD=Math.abs(tpP-entR)}
