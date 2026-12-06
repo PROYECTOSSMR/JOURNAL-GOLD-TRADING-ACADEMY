@@ -74,7 +74,8 @@ th{color:var(--mut);font-weight:500}
 .err{color:var(--dn);font-size:13px;min-height:18px}
 .pie{text-align:center;color:var(--mut);font-size:12px;padding:14px}
 h3{font-size:14px;margin:10px 0 6px}
-</style>
+.pxr{display:flex;gap:4px}.pxr input{min-width:0;flex:1}.pxr .btn{padding:0 8px}
+#chart.pick,#chart.pick *{cursor:crosshair!important}</style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0e1116">
 <link rel="icon" type="image/png" href="icon-192.png">
@@ -209,11 +210,12 @@ h3{font-size:14px;margin:10px 0 6px}
           <div class="msg mut" id="iniMsg" style="margin:4px 0 8px">La hora es la del broker (la misma que ves en el reloj).</div>
           <div class="g2"><div><label>Capital inicial ($)</label><input type="number" id="cap" value="5000"></div><div><label>Lotes</label><input type="number" id="lots" step="0.01" value="0.05"></div>
           <div><label>Stop Loss (puntos de precio)</label><input type="number" id="slD" step="0.1" value="10"></div><div><label>Take Profit (puntos de precio)</label><input type="number" id="tpD" step="0.1" value="20"></div>
+          <div><label>SL en precio (opcional)</label><div class="pxr"><input type="number" id="slP" step="0.01" placeholder="ej. 2030.50"><button class="btn sec sm" id="slPick" title="Fijar el SL con un clic en el gráfico">📍</button></div></div><div><label>TP en precio (opcional)</label><div class="pxr"><input type="number" id="tpP" step="0.01" placeholder="ej. 2045.00"><button class="btn sec sm" id="tpPick" title="Fijar el TP con un clic en el gráfico">📍</button></div></div>
           <div><label>Spread (precio)</label><input type="number" id="spr" step="0.01" value="0.20"></div><div><label>Comisión por lote ($)</label><input type="number" id="com" step="0.1" value="4"></div>
-          <div><label>Tipo de orden</label><select id="ordTipo"><option value="mkt">Mercado (ya)</option><option value="lim">Límite</option><option value="stp">Stop</option></select></div><div><label>Precio de la orden</label><input type="number" id="ordPx" step="0.01" placeholder="solo límite / stop"></div>
+          <div><label>Tipo de orden</label><select id="ordTipo"><option value="mkt">Mercado (ya)</option><option value="lim">Límite</option><option value="stp">Stop</option></select></div><div><label>Precio de la orden</label><div class="pxr"><input type="number" id="ordPx" step="0.01" placeholder="solo límite / stop"><button class="btn sec sm" id="ordPick" title="Fijar el precio de entrada con un clic en el gráfico">📍</button></div></div>
           <div class="full" style="grid-column:1/3"><label>Mover SL a break-even automáticamente tras ganar (puntos)</label><input type="number" id="beAt" step="0.1" placeholder="vacío = desactivado"></div></div>
           <div class="bar" style="margin-top:10px"><button class="btn buy" id="bBuy" style="flex:1">COMPRAR</button><button class="btn sell" id="bSell" style="flex:1">VENDER</button></div>
-          <div class="mut" style="font-size:12px">1 punto de precio en oro = 1 dólar de movimiento (con 1 lote ≈ $100). SL/TP vacíos = sin SL/TP. Puedes <b>arrastrar las líneas SL y TP</b> en el gráfico.</div>
+          <div class="mut" style="font-size:12px">1 punto de precio en oro = 1 dólar de movimiento (con 1 lote ≈ $100). SL/TP vacíos = sin SL/TP. Si escribes el <b>precio</b> del SL o TP, ese precio manda sobre los puntos. Toca 📍 y haz clic en el gráfico, o <b>arrastra las líneas</b> de entrada, SL y TP.</div>
           <div class="stats" id="st"></div>
           <button class="btn sec sm" id="bCloseAll">Cerrar todas</button>
           <button class="btn sec sm" id="bReset">Reiniciar sesión</button>
@@ -314,14 +316,17 @@ function abrirPos(dir,ent,lots,slD,tpD,beAt,comLot,t){
 function entrar(dir){
   if(!ses)return;var c=D[idx][4],sp=+$('spr').value||0,lots=+$('lots').value,tipo=$('ordTipo').value;
   if(!(lots>0)){alert('Pon los lotes');return}
-  var slD=+$('slD').value,tpD=+$('tpD').value,beAt=+$('beAt').value||0,cl=+$('com').value||0;
+  var slD=+$('slD').value,tpD=+$('tpD').value,beAt=+$('beAt').value||0,cl=+$('com').value||0,slP=+$('slP').value||0,tpP=+$('tpP').value||0;
+  var entR=tipo==='mkt'?(dir==='BUY'?c+sp/2:c-sp/2):(+$('ordPx').value||c);
+  if(slP>0){if(dir==='BUY'?slP>=entR:slP<=entR){alert('El SL en precio no es válido: en una '+(dir==='BUY'?'compra va POR DEBAJO':'venta va POR ENCIMA')+' de la entrada ('+entR.toFixed(2)+').');return}slD=Math.abs(entR-slP)}
+  if(tpP>0){if(dir==='BUY'?tpP<=entR:tpP>=entR){alert('El TP en precio no es válido: en una '+(dir==='BUY'?'compra va POR ENCIMA':'venta va POR DEBAJO')+' de la entrada ('+entR.toFixed(2)+').');return}tpD=Math.abs(tpP-entR)}
   if(tipo==='mkt'){abrirPos(dir,dir==='BUY'?c+sp/2:c-sp/2,lots,slD,tpD,beAt,cl,D[idx][0])}
   else{
     var px=+$('ordPx').value;if(!(px>0)){alert('Pon el precio de la orden');return}
     var ok=(dir==='BUY'&&tipo==='lim'&&px<c)||(dir==='BUY'&&tipo==='stp'&&px>c)||(dir==='SELL'&&tipo==='lim'&&px>c)||(dir==='SELL'&&tipo==='stp'&&px<c);
     if(!ok){alert('Precio no válido. Una '+(dir==='BUY'?'compra límite va POR DEBAJO':'venta límite va POR ENCIMA')+' del precio actual, y una '+(dir==='BUY'?'compra stop va POR ENCIMA':'venta stop va POR DEBAJO')+'. Precio actual: '+c.toFixed(2));return}
-    ses.pend.push({id:++ses.n,dir:dir,tipo:tipo,price:px,lots:lots,slD:slD,tpD:tpD,beAt:beAt,cl:cl,t:D[idx][0]})}
-  guardaSes();pintaTodo()}
+    ses.pend.push({id:++ses.n,dir:dir,tipo:tipo,price:px,lots:lots,slD:slD,tpD:tpD,slP:slP>0?slP:0,tpP:tpP>0?tpP:0,beAt:beAt,cl:cl,t:D[idx][0]})}
+  $('slP').value='';$('tpP').value='';guardaSes();pintaTodo()}
 function cerrar(p,precio,motivo,t){
   var pl=(p.dir==='BUY'?precio-p.ent:p.ent-precio)*p.lots*CONTRATO-p.com;
   ses.bal+=pl;ses.pos.splice(ses.pos.indexOf(p),1);
@@ -334,7 +339,7 @@ function revisa(j){ // evalúa SL/TP/BE y órdenes pendientes con la vela j
     else{if(p.sl!=null&&b[2]>=p.sl){cerrar(p,p.sl,mot,b[0]);return}if(p.tp!=null&&b[3]<=p.tp){cerrar(p,p.tp,'TP',b[0]);return}if(p.beAt>0&&!p.be&&b[3]<=p.ent-p.beAt){p.sl=p.ent;p.be=true}}});
   ses.pend.slice().forEach(function(o){
     var hit=(o.dir==='BUY'&&o.tipo==='lim'&&b[3]<=o.price)||(o.dir==='BUY'&&o.tipo==='stp'&&b[2]>=o.price)||(o.dir==='SELL'&&o.tipo==='lim'&&b[2]>=o.price)||(o.dir==='SELL'&&o.tipo==='stp'&&b[3]<=o.price);
-    if(hit){ses.pend.splice(ses.pend.indexOf(o),1);abrirPos(o.dir,o.dir==='BUY'?o.price+sp/2:o.price-sp/2,o.lots,o.slD,o.tpD,o.beAt,o.cl,b[0])}})}
+    if(hit){ses.pend.splice(ses.pend.indexOf(o),1);var ef=o.dir==='BUY'?o.price+sp/2:o.price-sp/2,sd=o.slP>0?Math.max(0.01,Math.abs(ef-o.slP)):o.slD,td=o.tpP>0?Math.max(0.01,Math.abs(o.tpP-ef)):o.tpD;abrirPos(o.dir,ef,o.lots,sd,td,o.beAt,o.cl,b[0])}})}
 function parcial(p,pct){
   var lc=Math.round(p.lots*pct)/100;lc=Math.round(lc*100)/100;
   if(!(pct>0&&pct<100)||lc<0.01||lc>=p.lots){alert('Ese porcentaje no deja un cierre parcial válido (mínimo 0.01 lotes y debe quedar algo abierto).');return}
@@ -358,8 +363,14 @@ function avanzar(n,repaint){
   pintaTodo(true);return true}
 
 // ---------- interfaz ----------
+function pvInfo(){var c=D?D[idx][4]:0,tipo=$('ordTipo').value,px=tipo!=='mkt'?(+$('ordPx').value||0):0,sl=+$('slP').value||0,tp=+$('tpP').value||0,lots=+$('lots').value||0,e=px||c;return {c:c,tipo:tipo,px:px,sl:sl,tp:tp,lots:lots,e:e}}
+function prevLineas(){var v=pvInfo();if(!D)return;
+  function t(base,pr){var d=Math.abs(pr-v.e);return base+'  '+d.toFixed(2)+' pts · $'+(d*v.lots*CONTRATO).toFixed(0)}
+  if(v.px)lineas.push(serie.createPriceLine({price:v.px,color:'#5aa9ff',lineWidth:2,lineStyle:2,title:'Entrada '+(v.tipo==='lim'?'límite':'stop')}));
+  if(v.sl)lineas.push(serie.createPriceLine({price:v.sl,color:'#ef5b5b',lineWidth:2,lineStyle:2,title:t('SL',v.sl)}));
+  if(v.tp)lineas.push(serie.createPriceLine({price:v.tp,color:'#27c281',lineWidth:2,lineStyle:2,title:t('TP',v.tp)}))}
 function pintaLineas(){
-  lineas.forEach(function(l){serie.removePriceLine(l)});lineas=[];if(!ses)return;
+  lineas.forEach(function(l){serie.removePriceLine(l)});lineas=[];if(!ses)return;prevLineas();
   ses.pos.forEach(function(p){
     var plv=(p.dir==='BUY'?D[idx][4]-p.ent:p.ent-D[idx][4])*p.lots*CONTRATO-p.com;
     lineas.push(serie.createPriceLine({price:p.ent,color:plv>=0?'#27c281':'#ef5b5b',lineWidth:1,lineStyle:2,title:(p.dir==='BUY'?'C ':'V ')+p.lots+'  '+(plv>=0?'+':'-')+'$'+Math.abs(plv).toFixed(2)}));
@@ -520,11 +531,17 @@ $('bDelS').onclick=function(){if(!confirm('¿Borrar esta sesión y sus operacion
 $('bEnv').onclick=function(){enviarJournal()};
 document.addEventListener('keydown',function(e){if(!D||/INPUT|SELECT/.test((e.target||{}).tagName))return;if(e.key===' '){e.preventDefault();play()}else if(e.key==='ArrowRight'){parar();avanzar(1)}});
 function yDe(e){return e.clientY-$('chart').getBoundingClientRect().top}
-function lineaCerca(y){var best=null,bd=7;if(!ses||!serie)return null;ses.pos.forEach(function(p){['sl','tp'].forEach(function(k){if(p[k]==null)return;var yy=serie.priceToCoordinate(p[k]);if(yy==null)return;var d=Math.abs(yy-y);if(d<bd){bd=d;best={p:p,k:k}}})});
+function lineaCerca(y){var best=null,bd=7;if(!ses||!serie)return null;
+  var v=pvInfo();[['ordPx',v.px],['slP',v.sl],['tpP',v.tp]].forEach(function(a){if(!a[1])return;var yy=serie.priceToCoordinate(a[1]);if(yy==null)return;var d=Math.abs(yy-y);if(d<bd){bd=d;best={pv:a[0]}}});ses.pos.forEach(function(p){['sl','tp'].forEach(function(k){if(p[k]==null)return;var yy=serie.priceToCoordinate(p[k]);if(yy==null)return;var d=Math.abs(yy-y);if(d<bd){bd=d;best={p:p,k:k}}})});
   ses.pend.forEach(function(o){var yy=serie.priceToCoordinate(o.price);if(yy==null)return;var d=Math.abs(yy-y);if(d<bd){bd=d;best={p:o,k:'price',pend:true}}});return best}
-var drag=null,cel=$('chart');
+var drag=null,cel=$('chart'),pick=null;
+function pickOn(k){pick=pick===k?null:k;cel.classList.toggle('pick',!!pick);var m={slP:'SL',tpP:'TP',ordPx:'precio de entrada'};if(pick){$('reloj').textContent='📍 Haz clic en el gráfico para fijar el '+m[pick]+'. (Vuelve a tocar 📍 para cancelar)'}else pintaTodo(true)}
+$('slPick').onclick=function(){pickOn('slP')};$('tpPick').onclick=function(){pickOn('tpP')};$('ordPick').onclick=function(){if($('ordTipo').value==='mkt'){$('ordTipo').value='lim'}pickOn('ordPx')};
+['slP','tpP','ordPx','ordTipo','lots'].forEach(function(k){$(k).addEventListener('input',function(){if(ses)pintaLineas()});$(k).addEventListener('change',function(){if(ses)pintaLineas()})});
+cel.addEventListener('pointerdown',function(e){if(!pick)return;var pr=serie.coordinateToPrice(yDe(e));if(pr==null)return;e.stopImmediatePropagation();e.preventDefault();$(pick).value=(Math.round(pr*100)/100).toFixed(2);pick=null;cel.classList.remove('pick');pintaLineas();pintaTodo(true)},true);
 cel.addEventListener('pointerdown',function(e){if(herr!=='cursor')return;var h=lineaCerca(yDe(e));if(!h)return;drag=h;e.stopPropagation();e.preventDefault();chart.applyOptions({handleScroll:false,handleScale:false});try{cel.setPointerCapture(e.pointerId)}catch(x){}},true);
 cel.addEventListener('pointermove',function(e){
+  if(drag&&drag.pv){e.stopPropagation();var q=serie.coordinateToPrice(yDe(e));if(q==null)return;$(drag.pv).value=(Math.round(q*100)/100).toFixed(2);pintaLineas();return}
   if(drag){e.stopPropagation();var pr=serie.coordinateToPrice(yDe(e));if(pr==null)return;var c=D[idx][4],p=drag.p,buy=p.dir==='BUY',k=drag.k;
     pr=Math.round(pr*100)/100;
     if(drag.pend){if(p.tipo==='lim')pr=buy?Math.min(pr,c-0.1):Math.max(pr,c+0.1);else pr=buy?Math.max(pr,c+0.1):Math.min(pr,c-0.1)}
