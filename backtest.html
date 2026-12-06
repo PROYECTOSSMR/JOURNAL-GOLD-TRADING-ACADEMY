@@ -385,9 +385,13 @@ function pintaLineas(){
   ses.pos.forEach(function(p){
     var plv=(p.dir==='BUY'?D[idx][4]-p.ent:p.ent-D[idx][4])*p.lots*CONTRATO-p.com;
     lineas.push(serie.createPriceLine({price:p.ent,color:plv>=0?'#27c281':'#ef5b5b',lineWidth:1,lineStyle:2,title:(p.dir==='BUY'?'C ':'V ')+p.lots+'  '+(plv>=0?'+':'-')+'$'+Math.abs(plv).toFixed(2)}));
-    if(p.sl!=null)lineas.push(serie.createPriceLine({price:p.sl,color:'#ef5b5b',lineWidth:1,lineStyle:1,title:'SL'}));
-    if(p.tp!=null)lineas.push(serie.createPriceLine({price:p.tp,color:'#27c281',lineWidth:1,lineStyle:1,title:'TP'}))});
-  ses.pend.forEach(function(o){lineas.push(serie.createPriceLine({price:o.price,color:'#5aa9ff',lineWidth:1,lineStyle:2,title:o.dir+(o.tipo==='lim'?' LIMIT':' STOP')+' #'+o.id}))})}
+    if(p.sl!=null)lineas.push(serie.createPriceLine({price:p.sl,color:'#ef5b5b',lineWidth:1,lineStyle:1,title:(p.be&&Math.abs(p.sl-p.ent)<1e-9?'BE':'SL')+'  '+usdTxt(p,p.sl)}));
+    if(p.tp!=null)lineas.push(serie.createPriceLine({price:p.tp,color:'#27c281',lineWidth:1,lineStyle:1,title:'TP  '+usdTxt(p,p.tp)}))});
+  ses.pend.forEach(function(o){lineas.push(serie.createPriceLine({price:o.price,color:'#5aa9ff',lineWidth:1,lineStyle:2,title:o.dir+(o.tipo==='lim'?' LIMIT':' STOP')+' #'+o.id}));
+    var q={dir:o.dir,ent:o.price,lots:o.lots,com:(o.cl||0)*o.lots},b=o.dir==='BUY',sl=o.slP>0?o.slP:(o.slD>0?(b?o.price-o.slD:o.price+o.slD):null),tp=o.tpP>0?o.tpP:(o.tpD>0?(b?o.price+o.tpD:o.price-o.tpD):null);
+    if(sl!=null)lineas.push(serie.createPriceLine({price:sl,color:'#ef5b5b',lineWidth:1,lineStyle:3,title:'SL #'+o.id+'  '+usdTxt(q,sl)}));
+    if(tp!=null)lineas.push(serie.createPriceLine({price:tp,color:'#27c281',lineWidth:1,lineStyle:3,title:'TP #'+o.id+'  '+usdTxt(q,tp)}))})}
+function usdTxt(p,px){var d=(p.dir==='BUY'?px-p.ent:p.ent-px),v=d*p.lots*CONTRATO-(p.com||0);return (v>=0?'+$':'-$')+Math.abs(v).toFixed(2)+' · '+Math.abs(d/0.1).toFixed(0)+' pips'}
 function flotante(){var c=D[idx][4];return ses.pos.reduce(function(a,p){return a+(p.dir==='BUY'?c-p.ent:p.ent-c)*p.lots*CONTRATO-p.com},0)}
 function pintaTodo(ligero){
   if(!ses||!D)return;
