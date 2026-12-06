@@ -187,6 +187,7 @@ h3{font-size:14px;margin:10px 0 6px}
           <button class="btn sec" id="bRep" title="Replay: haz clic en una vela del gráfico y el replay empieza desde ahí (se oculta todo lo posterior)">⏪ Replay</button><button class="btn" id="bPlay">▶ Reproducir</button>
           <button class="btn sec" id="bStep">+1 vela</button>
           <button class="btn sec" id="bStepTf">Siguiente vela del marco</button>
+          <button class="btn sec" id="bDia" title="Salta al siguiente día operativo a la hora de inicio que configures (las operaciones abiertas se siguen revisando vela a vela)">⏭ Siguiente día</button>
           <button class="btn buy sm mini" id="bBuy2">Comprar</button><button class="btn sell sm mini" id="bSell2">Vender</button>
           <select id="sSpeed" style="width:auto"><option value="1000">Lento</option><option value="400">Normal</option><option value="150" selected>Rápido</option><option value="50">Muy rápido</option><option value="15">Máximo</option></select>
           <input type="datetime-local" id="goDate" style="width:auto"><button class="btn sec sm" id="bGo">Ir a</button>
@@ -202,6 +203,10 @@ h3{font-size:14px;margin:10px 0 6px}
           <label>Rango de fechas del backtest (opcional)</label>
           <div class="g2"><div><input type="date" id="rgDe" title="Desde"></div><div><input type="date" id="rgHa" title="Hasta"></div></div>
           <div class="bar" style="margin:6px 0 2px"><button class="btn sec sm" id="rgOk">Aplicar rango</button><button class="btn sec sm" id="rgNo">Quitar rango</button></div><div class="msg mut" id="rgMsg" style="margin:0 0 8px"></div>
+          <label>Empezar el backtest en (fecha y hora)</label>
+          <div class="g2"><div><input type="datetime-local" id="iniDt" title="Fecha y hora exacta donde arranca esta sesión"></div><div><button class="btn sec sm" id="iniOk" style="width:100%">Empezar aquí</button></div></div>
+          <div class="g2" style="margin-top:6px"><div><label>Hora de inicio de cada día</label><input type="time" id="horaDia" value="10:00" title="Hora del broker a la que arranca cada día operativo con «Siguiente día»"></div><div style="display:flex;align-items:flex-end"><button class="btn sec sm" id="diaOk" style="width:100%">⏭ Siguiente día</button></div></div>
+          <div class="msg mut" id="iniMsg" style="margin:4px 0 8px">La hora es la del broker (la misma que ves en el reloj).</div>
           <div class="g2"><div><label>Capital inicial ($)</label><input type="number" id="cap" value="5000"></div><div><label>Lotes</label><input type="number" id="lots" step="0.01" value="0.05"></div>
           <div><label>Stop Loss (puntos de precio)</label><input type="number" id="slD" step="0.1" value="10"></div><div><label>Take Profit (puntos de precio)</label><input type="number" id="tpD" step="0.1" value="20"></div>
           <div><label>Spread (precio)</label><input type="number" id="spr" step="0.01" value="0.20"></div><div><label>Comisión por lote ($)</label><input type="number" id="com" step="0.1" value="4"></div>
@@ -490,6 +495,22 @@ $('rgOk').onclick=function(){var de=$('rgDe').value,ha=$('rgHa').value;
     var d0=ses.desde,h0=ses.hasta;ses=nuevaSesion();ses.desde=d0;ses.hasta=h0;sesActual().ses=ses;idx=i0;repintar()}
   else if(idx<i0)avanzar(i0-idx,true);
   guardaSes();pintaSelSes();pintaRango();pintaTodo()};
+function horaDiaMin(){var v=($('horaDia').value||'10:00').split(':');return (+v[0]||0)*3600+(+v[1]||0)*60}
+function idxDesde(t){var lo=0,hi=D.length-1;while(lo<hi){var m=(lo+hi)>>1;if(D[m][0]<t)lo=m+1;else hi=m}return lo}
+function reiniciaEn(ni){repOff();parar();var d0=ses.desde,h0=ses.hasta,dib=ses.dib;ses=nuevaSesion();ses.desde=d0;ses.hasta=h0;ses.dib=dib||[];sesActual().ses=ses;idx=ni;
+  repintar();pintaRango();guardaSes();pintaSelSes();pintaTodo();chart.timeScale().scrollToRealTime()}
+$('horaDia').value=(function(){try{return localStorage.getItem('bt-horaDia')||'10:00'}catch(e){return '10:00'}})();
+$('horaDia').onchange=function(){try{localStorage.setItem('bt-horaDia',this.value||'10:00')}catch(e){}};
+function siguienteDia(){if(!D||!ses)return;parar();manual=false;var m=horaDiaMin(),d0=Math.floor(D[idx][0]/86400)*86400,fin=limFin(),ni=-1;
+  for(var k=1;k<=12;k++){var ini=d0+k*86400,obj=ini+m,j=idxDesde(obj);if(j>fin){ni=fin;break}if(D[j][0]>=obj&&D[j][0]<obj+10800){ni=j;break}}
+  if(ni<=idx){$('iniMsg').className='msg dn';$('iniMsg').textContent='No hay más días con datos después de este (o llegaste al final del rango).';return}
+  var antes=D[idx][0];avanzar(ni-idx,true);$('iniMsg').className='msg mut';$('iniMsg').textContent='Saltaste de '+fechaTxt(antes)+' a '+fechaTxt(D[idx][0])+'. Las velas intermedias se revisaron: si tu SL/TP se tocó, quedó cerrado.'}
+$('bDia').onclick=$('diaOk').onclick=siguienteDia;
+$('iniOk').onclick=function(){var v=$('iniDt').value;if(!v){alert('Elige la fecha y la hora donde quieres empezar.');return}
+  var t=parseFecha(v.replace('T',' ')),ni=Math.max(limIni(),Math.min(limFin(),idxDesde(t)));
+  var hay=ses&&((ses.cerr&&ses.cerr.length)||(ses.pos&&ses.pos.length)||(ses.pend&&ses.pend.length));
+  if(hay&&!confirm('Para empezar en esa fecha y hora se reinicia la sesión (se borran las operaciones de este backtest; los dibujos se conservan). ¿Continuar?'))return;
+  reiniciaEn(ni);$('iniMsg').className='msg mut';$('iniMsg').textContent='Sesión iniciada en '+fechaTxt(D[idx][0])+' (hora del broker).'};
 $('rgNo').onclick=function(){ses.desde=null;ses.hasta=null;guardaSes();pintaRango();pintaTodo()};
 $('sSes').onchange=function(){guardaSes();cargarSesion(this.value)};
 $('bNewS').onclick=function(){var n=prompt('Nombre de la nueva sesión (ej: FVG 1H octubre)','Sesión '+(sesList.length+1));if(n===null)return;guardaSes();var x=nuevaS(n.trim()||'Sesión '+(sesList.length));sesId=x.id;cargarSesion(x.id);guardaSes()};
