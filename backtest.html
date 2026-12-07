@@ -209,7 +209,7 @@ h3{font-size:14px;margin:10px 0 6px}
           <div class="g2" style="margin-top:6px"><div><label>Hora de inicio de cada día</label><input type="time" id="horaDia" value="10:00" title="Hora del broker a la que arranca cada día operativo con «Siguiente día»"></div><div style="display:flex;align-items:flex-end"><button class="btn sec sm" id="diaOk" style="width:100%">⏭ Siguiente día</button></div></div>
           <div class="msg mut" id="iniMsg" style="margin:4px 0 8px">La hora es la del broker (la misma que ves en el reloj).</div>
           <div class="g2"><div><label>Capital inicial ($)</label><input type="number" id="cap" value="5000"></div><div><label>Lotes</label><input type="number" id="lots" step="0.01" value="0.05"></div>
-          <div class="full" style="grid-column:1/3"><label>Unidad de SL, TP y break-even <span class="mut" style="font-size:11px;float:right">versión 29</span></label><select id="uni"><option value="pips">Pips</option><option value="pts">Puntos de precio ($1 de movimiento)</option></select></div>
+          <div class="full" style="grid-column:1/3"><label>Unidad de SL, TP y break-even <span class="mut" style="font-size:11px;float:right">versión 31</span></label><select id="uni"><option value="pips">Pips</option><option value="pts">Puntos de precio ($1 de movimiento)</option></select></div>
           <div class="full" style="grid-column:1/3"><label>Valor de 1 pip en dólares (con los lotes que tengas puestos)</label><div class="pxr"><input type="number" id="pipUsd" step="0.01" min="0.01" value="5"><button class="btn sec sm" id="pip1" title="Oro estándar: 1 pip = 1,00 de precio ($100 por lote)">Oro: $100/lote</button><button class="btn sec sm" id="pip01" title="Estándar MetaTrader: 1 pip = 0,10 de precio ($10 por lote)">MT5: $10/lote</button></div></div>
           <div><label id="lSL">Stop Loss (pips)</label><input type="number" id="slD" step="1" value="20"></div><div><label id="lTP">Take Profit (pips)</label><input type="number" id="tpD" step="1" value="30"></div>
           <div><label>SL en dólares ($)</label><input type="number" id="slU" step="0.01" placeholder="ej. 100"></div><div><label>TP en dólares ($)</label><input type="number" id="tpU" step="0.01" placeholder="ej. 150"></div>
@@ -245,6 +245,10 @@ h3{font-size:14px;margin:10px 0 6px}
 var $=function(i){return document.getElementById(i)};
 $('anio').textContent=new Date().getFullYear();
 var TFS=[['M1',60],['M5',300],['M15',900],['M30',1800],['H1',3600],['H4',14400],['D1',86400]];
+function conf(m){var t0=(window.performance||Date).now(),r=window.confirm(m);
+  if(!r&&((window.performance||Date).now()-t0)<25){var d=document.createElement('div');d.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:99999;background:#e5b94a;color:#111;font:600 14px system-ui,sans-serif;padding:12px 18px;border-radius:12px;box-shadow:0 8px 30px #000a;max-width:90vw;text-align:center';
+    d.textContent='⚠ El navegador bloqueó los avisos de esta página, por eso no pasó nada. Recarga con F5 (o Ctrl+Shift+R) y vuelve a intentarlo.';document.body.appendChild(d);setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},9000)}
+  return r}
 var CONTRATO=100;
 
 // ---------- almacenamiento (IndexedDB) ----------
@@ -514,7 +518,7 @@ function listaGuardados(){
       all.forEach(function(r){h+='<div class="bar"><button class="btn sec" data-a="'+r.id+'">Abrir</button><span>'+r.nombre+'</span><span class="mut">'+r.d.length.toLocaleString()+' velas · '+fechaTxt(r.d[0][0]).slice(0,10)+' → '+fechaTxt(r.d[r.d.length-1][0]).slice(0,10)+'</span><button class="btn sec sm" data-x="'+r.id+'">Borrar</button></div>'})}
     $('guardados').innerHTML=h;
     Array.prototype.forEach.call($('guardados').querySelectorAll('[data-a]'),function(b){b.onclick=function(){idbGet(b.getAttribute('data-a')).then(function(r){if(r)abrir(r,false)})}});
-    Array.prototype.forEach.call($('guardados').querySelectorAll('[data-x]'),function(b){b.onclick=function(){if(confirm('¿Borrar estos datos del navegador?'))idbDel(b.getAttribute('data-x')).then(listaGuardados)}})})}
+    Array.prototype.forEach.call($('guardados').querySelectorAll('[data-x]'),function(b){b.onclick=function(){if(conf('¿Borrar estos datos del navegador?'))idbDel(b.getAttribute('data-x')).then(listaGuardados)}})})}
 
 $('drop').onclick=function(){$('file').click()};
 $('file').onchange=function(){if(this.files[0])cargarArchivo(this.files[0]);this.value=''};
@@ -526,7 +530,7 @@ $('bStepTf').onclick=function(){parar();var A=agregar(tfSec),k=bucketDe(A,idx);i
 $('sSpeed').onchange=function(){if(timer){parar();play()}};
 $('bBuy').onclick=function(){entrar('BUY')};$('bSell').onclick=function(){entrar('SELL')};
 $('bCloseAll').onclick=function(){ses.pos.slice().forEach(function(p){var sp=+$('spr').value||0,c=D[idx][4];cerrar(p,p.dir==='BUY'?c-sp/2:c+sp/2,'Manual',D[idx][0])});guardaSes();pintaTodo()};
-$('bReset').onclick=function(){if(!confirm('¿Reiniciar la sesión? Se borran las operaciones de este backtest.'))return;parar();var d0=ses.desde,h0=ses.hasta;ses=nuevaSesion();ses.desde=d0;ses.hasta=h0;var c=sesActual();c.ses=ses;idx=d0?limIni():inicioIdx();repintar();pintaRango();guardaSes();pintaSelSes();pintaTodo()};
+$('bReset').onclick=function(){if(!conf('¿Reiniciar la sesión? Se borran las operaciones de este backtest.'))return;parar();var d0=ses.desde,h0=ses.hasta;ses=nuevaSesion();ses.desde=d0;ses.hasta=h0;var c=sesActual();c.ses=ses;idx=d0?limIni():inicioIdx();repintar();pintaRango();guardaSes();pintaSelSes();pintaTodo()};
 $('bNuevo').onclick=function(){parar();guardaSes();$('vApp').classList.add('hide');$('vCarga').classList.remove('hide');listaGuardados()};
 $('bGo').onclick=function(){var v=$('goDate').value;if(!v)return;manual=false;parar();var t=parseFecha(v.replace('T',' '));var lo=0,hi=D.length-1;while(lo<hi){var m=(lo+hi)>>1;if(D[m][0]<t)lo=m+1;else hi=m}
   if(lo<idx){alert('Solo puedes avanzar en el tiempo, no retroceder (para no ver el futuro). Reinicia la sesión para volver al principio.');return}
@@ -543,7 +547,7 @@ $('rgOk').onclick=function(){var de=$('rgDe').value,ha=$('rgHa').value;
   var i0=limIni(),i1=limFin(),a=fechaTxt(D[0][0]).slice(0,10),b=fechaTxt(D[D.length-1][0]).slice(0,10);
   if((de&&fechaIdx(de,false)>=D.length)||(ha&&fechaIdx(ha,true)<0)||i0>i1){ses.desde=p0;ses.hasta=p1;alert('Tus datos cargados cubren de '+a+' a '+b+'. Elige fechas dentro de ese período, o exporta más historia desde MetaTrader.');return}
   parar();
-  if(idx>i0){if(!confirm('El reloj de esta sesión ya va más adelante que '+(de||a)+'. ¿Reiniciar la sesión desde esa fecha? Se borran las operaciones de esta sesión.')){ses.desde=p0;ses.hasta=p1;return}
+  if(idx>i0){if(!conf('El reloj de esta sesión ya va más adelante que '+(de||a)+'. ¿Reiniciar la sesión desde esa fecha? Se borran las operaciones de esta sesión.')){ses.desde=p0;ses.hasta=p1;return}
     var d0=ses.desde,h0=ses.hasta;ses=nuevaSesion();ses.desde=d0;ses.hasta=h0;sesActual().ses=ses;idx=i0;repintar()}
   else if(idx<i0)avanzar(i0-idx,true);
   guardaSes();pintaSelSes();pintaRango();pintaTodo()};
@@ -561,13 +565,13 @@ $('bDia').onclick=$('diaOk').onclick=siguienteDia;
 $('iniOk').onclick=function(){var v=$('iniDt').value;if(!v){alert('Elige la fecha y la hora donde quieres empezar.');return}
   var t=parseFecha(v.replace('T',' ')),ni=Math.max(limIni(),Math.min(limFin(),idxDesde(t)));
   var hay=ses&&((ses.cerr&&ses.cerr.length)||(ses.pos&&ses.pos.length)||(ses.pend&&ses.pend.length));
-  if(hay&&!confirm('Para empezar en esa fecha y hora se reinicia la sesión (se borran las operaciones de este backtest; los dibujos se conservan). ¿Continuar?'))return;
+  if(hay&&!conf('Para empezar en esa fecha y hora se reinicia la sesión (se borran las operaciones de este backtest; los dibujos se conservan). ¿Continuar?'))return;
   reiniciaEn(ni);$('iniMsg').className='msg mut';$('iniMsg').textContent='Sesión iniciada en '+fechaTxt(D[idx][0])+' (hora del broker).'};
 $('rgNo').onclick=function(){ses.desde=null;ses.hasta=null;guardaSes();pintaRango();pintaTodo()};
 $('sSes').onchange=function(){guardaSes();cargarSesion(this.value)};
 $('bNewS').onclick=function(){var n=prompt('Nombre de la nueva sesión (ej: FVG 1H octubre)','Sesión '+(sesList.length+1));if(n===null)return;guardaSes();var x=nuevaS(n.trim()||'Sesión '+(sesList.length));sesId=x.id;cargarSesion(x.id);guardaSes()};
 $('bRenS').onclick=function(){var c=sesActual(),n=prompt('Nuevo nombre',c.nombre);if(n&&n.trim()){c.nombre=n.trim();guardaSes();pintaSelSes()}};
-$('bDelS').onclick=function(){if(!confirm('¿Borrar esta sesión y sus operaciones?'))return;
+$('bDelS').onclick=function(){if(!conf('¿Borrar esta sesión y sus operaciones?'))return;
   sesList=sesList.filter(function(x){return x.id!==sesId});if(!sesList.length){var x=nuevaS('Sesión 1');sesId=x.id}else sesId=sesList[0].id;cargarSesion(sesId);guardaSes()};
 $('bEnv').onclick=function(){enviarJournal()};
 document.addEventListener('keydown',function(e){if(!D||/INPUT|SELECT/.test((e.target||{}).tagName))return;if(e.key===' '){e.preventDefault();play()}else if(e.key==='ArrowRight'){parar();avanzar(1)}});
@@ -630,7 +634,7 @@ function pintaBarra(){var h='<button id="dTog" class="tg" title="Mostrar u ocult
   $('dLock').onclick=function(){lockD=!lockD;if(lockD)selD=null;pintaBarra();dver++};$('dEye').onclick=function(){hideD=!hideD;if(hideD)selD=null;pintaBarra();dver++};
   $('dcol').oninput=function(){dcolor=this.value;var d=dSel();if(d){d.color=dcolor;dver++;guardaSes()}};
   $('dDel').onclick=function(){borraSel()};
-  $('dClr').onclick=function(){if(ses.dib.length&&confirm('¿Borrar todos los dibujos de esta sesión?')){ses.dib=[];selD=null;dver++;guardaSes()}}}
+  $('dClr').onclick=function(){if(ses.dib.length&&conf('¿Borrar todos los dibujos de esta sesión?')){ses.dib=[];selD=null;dver++;guardaSes()}}}
 function syncDsel(){var d=dSel();if(!d)return;var t=d.tipo,show=function(id,v){$(id).style.display=v?'':'none'};
   show('dsgC',t!=='pos'&&t!=='medir');show('dsgW',t!=='texto');show('dsgS',t!=='texto'&&t!=='pos'&&t!=='medir');show('dsgO',t==='rect'||t==='canal'||t==='pitch');show('dsgF',t==='texto');
   $('dsCol').value=d.color||'#e5b94a';$('dsW').value=String(d.w||1.6);$('dsS').value=d.ls||'s';$('dsO').value=String(d.op!=null?d.op:0.15);$('dsF').value=String(d.fs||14)}
@@ -765,7 +769,7 @@ document.addEventListener('keydown',function(e){if(!ses||/INPUT|SELECT|TEXTAREA/
 // ====== INDICADORES ======
 var IND={ma:[{on:true,tipo:'EMA',n:20,c:'#e5b94a'},{on:false,tipo:'EMA',n:50,c:'#5aa9ff'},{on:false,tipo:'EMA',n:200,c:'#b48cff'},{on:false,tipo:'SMA',n:100,c:'#27c281'}],
   bb:{on:false,n:20,k:2,c:'#8b95a5'},vw:{on:false,c:'#ff9f43'},rsi:{on:false,n:14},
-  fvg:{on:false,min:0.5,mit:'cierre',showMit:false,ext:true,max:25,up:'#27c281',dn:'#ef5b5b',tfs:[0],txt:true,fmt:'FVG {tf}',fs:11}};
+  fvg:{on:false,min:0.5,mit:'cierre',showMit:false,ext:true,max:25,up:'#27c281',dn:'#ef5b5b',tfs:[0],txt:true,fmt:'FVG {tf}',fs:11,ph:'r',pv:'c'}};
 try{var gi=JSON.parse(localStorage.getItem('bt-ind')||'null');if(gi){IND.ma=gi.ma||IND.ma;['bb','vw','rsi','fvg'].forEach(function(k){IND[k]=Object.assign(IND[k],gi[k]||{})});if(IND.fvg.v!==2){IND.fvg.mit='cierre';IND.fvg.v=2}}}catch(e){}
 var indS={ma:[],bb:null,vw:null,rsi:null},fvgKey='',fvgCache=[];
 function smaArr(C,n){var o=[],s=0;for(var i=0;i<C.length;i++){s+=C[i].close;if(i>=n)s-=C[i-n].close;if(i>=n-1)o.push({time:C[i].time,value:s/n})}return o}
@@ -823,7 +827,9 @@ function pintaFVG(pw,ph){if(!IND.fvg.on||!cand.length)return;var F=IND.fvg,ts=ch
     cx.strokeStyle=colA(col,act?0.8:0.3);cx.lineWidth=1;cx.setLineDash([]);cx.strokeRect(x0,y0,Math.max(1,x1-x0),hh);
     if(act){cx.setLineDash([3,3]);var ym=(yt+yb)/2;cx.beginPath();cx.moveTo(x0,ym);cx.lineTo(x1,ym);cx.stroke();cx.setLineDash([])}
     if(F.txt){var fs=F.fs||11,tx=(F.fmt||'').replace(/\{tf\}/g,tfTxt(g.tf)).replace(/\{tipo\}/g,g.up?'alcista':'bajista').replace(/\{tam\}/g,(g.top-g.bot).toFixed(2));
-      if(tx){cx.font='bold '+fs+'px system-ui,sans-serif';var xt=Math.max(x0,0)+4,vt=Math.max(y0,0),vb=Math.min(y0+hh,ph),yy=(vb-vt)>=fs+4?vt+fs+1:(vt+vb)/2+fs/3;if(vb>vt&&xt<pw-10){cx.lineJoin='round';cx.lineWidth=3;cx.strokeStyle='rgba(14,17,22,.85)';cx.strokeText(tx,xt,yy);cx.fillStyle=colA(col,act?1:.6);cx.fillText(tx,xt,yy)}}}})}
+      if(tx){cx.font='bold '+fs+'px system-ui,sans-serif';var xa=Math.max(x0,0),xb=Math.min(x1,pw),vt=Math.max(y0,0),vb=Math.min(y0+hh,ph),pH=F.ph||'r',pV=F.pv||'c',hAl=pH==='l'?'left':(pH==='c'?'center':'right'),xt=pH==='l'?xa+6:(pH==='c'?(xa+xb)/2:xb-6),
+        yy=pV==='t'?vt+fs+2:(pV==='b'?vb-5:(vt+vb)/2+fs/3);if((vb-vt)<fs+4)yy=(vt+vb)/2+fs/3;
+        if(vb>vt&&xb-xa>fs*2){cx.textAlign=hAl;cx.lineJoin='round';cx.lineWidth=3;cx.strokeStyle='rgba(14,17,22,.85)';cx.strokeText(tx,xt,yy);cx.fillStyle=colA(col,act?1:.6);cx.fillText(tx,xt,yy);cx.textAlign='left'}}}})}
 function indHTML(){var h='<b>Medias móviles</b>';
   IND.ma.forEach(function(m,i){h+='<div class="prow"><input type="checkbox" id="ma'+i+'on"'+(m.on?' checked':'')+'><select id="ma'+i+'t"><option'+(m.tipo==='EMA'?' selected':'')+'>EMA</option><option'+(m.tipo==='SMA'?' selected':'')+'>SMA</option></select><input type="number" id="ma'+i+'n" min="2" max="500" value="'+m.n+'"><input type="color" id="ma'+i+'c" value="'+m.c+'"></div>'});
   h+='<b>Bandas de Bollinger</b><div class="prow"><input type="checkbox" id="bbon"'+(IND.bb.on?' checked':'')+'><label>Período</label><input type="number" id="bbn" min="2" value="'+IND.bb.n+'"><label>Desv.</label><input type="number" id="bbk" step="0.1" value="'+IND.bb.k+'"><input type="color" id="bbc" value="'+IND.bb.c+'"></div>';
@@ -832,6 +838,7 @@ function indHTML(){var h='<b>Medias móviles</b>';
   var F=IND.fvg;h+='<b>FVG · Fair Value Gap</b><div class="prow"><input type="checkbox" id="fvon"'+(F.on?' checked':'')+'><label>Mostrar FVG</label><input type="color" id="fvu" value="'+F.up+'" title="Alcista"><input type="color" id="fvd" value="'+F.dn+'" title="Bajista"></div>'+
    '<div style="margin:6px 0 2px;font-size:12px" class="mut">Temporalidades a mostrar</div><div class="prow" style="flex-wrap:wrap;gap:4px 12px">'+FVG_TFS.map(function(x){return '<label style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" class="fvtf" value="'+x[0]+'"'+((F.tfs||[0]).indexOf(x[0])>=0?' checked':'')+'>'+x[1]+'</label>'}).join('')+'</div>'+
    '<div class="prow"><input type="checkbox" id="fvtx"'+(F.txt?' checked':'')+'><label>Texto dentro del recuadro</label><input type="text" id="fvfm" value="'+String(F.fmt||'').replace(/"/g,'&quot;')+'" style="width:110px" title="Usa {tf} para la temporalidad, {tipo} y {tam}"><input type="number" id="fvfs" min="8" max="24" value="'+(F.fs||11)+'" style="width:56px" title="Tamaño del texto"></div>'+
+   '<div class="prow"><label>Posición del texto</label><select id="fvph"><option value="l"'+((F.ph||'r')==='l'?' selected':'')+'>Izquierda</option><option value="c"'+((F.ph||'r')==='c'?' selected':'')+'>Centro</option><option value="r"'+((F.ph||'r')==='r'?' selected':'')+'>Derecha</option></select><select id="fvpv"><option value="t"'+((F.pv||'c')==='t'?' selected':'')+'>Arriba</option><option value="c"'+((F.pv||'c')==='c'?' selected':'')+'>Centro</option><option value="b"'+((F.pv||'c')==='b'?' selected':'')+'>Abajo</option></select></div>'+
    '<div class="prow"><label>Tamaño mín. (puntos)</label><input type="number" id="fvm" step="0.1" min="0" value="'+F.min+'"></div>'+
    '<div class="prow"><label>Se mitiga con</label><select id="fvt"><option value="toque"'+(F.mit==='toque'?' selected':'')+'>Primer toque</option><option value="completo"'+(F.mit==='completo'?' selected':'')+'>Llenado completo (mecha)</option><option value="cierre"'+(F.mit==='cierre'?' selected':'')+'>Vela cerrada al otro lado (como TradingView)</option></select></div>'+
    '<div class="prow"><input type="checkbox" id="fvs"'+(F.showMit?' checked':'')+'><label>Mostrar ya mitigados</label></div><div class="prow"><input type="checkbox" id="fve"'+(F.ext?' checked':'')+'><label>Extender a la derecha</label></div><div class="prow"><label>Máx. a mostrar</label><input type="number" id="fvx" min="1" max="200" value="'+F.max+'"></div>'+
@@ -841,7 +848,7 @@ function leeInd(){var g=function(i){return $(i)};
   IND.ma.forEach(function(m,i){m.on=g('ma'+i+'on').checked;m.tipo=g('ma'+i+'t').value;m.n=Math.max(2,parseInt(g('ma'+i+'n').value,10)||20);m.c=g('ma'+i+'c').value});
   IND.bb={on:g('bbon').checked,n:Math.max(2,parseInt(g('bbn').value,10)||20),k:parseFloat(g('bbk').value)||2,c:g('bbc').value};
   IND.vw={on:g('vwon').checked,c:g('vwc').value};IND.rsi={on:g('rsion').checked,n:Math.max(2,parseInt(g('rsin').value,10)||14)};
-  IND.fvg={v:2,on:g('fvon').checked,min:Math.max(0,parseFloat(g('fvm').value)||0),mit:g('fvt').value,showMit:g('fvs').checked,ext:g('fve').checked,max:Math.max(1,parseInt(g('fvx').value,10)||25),up:g('fvu').value,dn:g('fvd').value,tfs:Array.prototype.map.call(document.querySelectorAll('.fvtf:checked'),function(x){return +x.value}),txt:g('fvtx').checked,fmt:g('fvfm').value,fs:Math.max(8,Math.min(24,parseInt(g('fvfs').value,10)||11))};if(!IND.fvg.tfs.length)IND.fvg.tfs=[0];
+  IND.fvg={v:2,on:g('fvon').checked,min:Math.max(0,parseFloat(g('fvm').value)||0),mit:g('fvt').value,showMit:g('fvs').checked,ext:g('fve').checked,max:Math.max(1,parseInt(g('fvx').value,10)||25),up:g('fvu').value,dn:g('fvd').value,tfs:Array.prototype.map.call(document.querySelectorAll('.fvtf:checked'),function(x){return +x.value}),txt:g('fvtx').checked,fmt:g('fvfm').value,fs:Math.max(8,Math.min(24,parseInt(g('fvfs').value,10)||11)),ph:g('fvph').value,pv:g('fvpv').value};if(!IND.fvg.tfs.length)IND.fvg.tfs=[0];
   try{localStorage.setItem('bt-ind',JSON.stringify(IND))}catch(e){}aplicaInd()}
 // ====== APARIENCIA ======
 var PRESETS={oscuro:{bg:'#171b22',grid:'#232a34',txt:'#8b95a5',up:'#27c281',dn:'#ef5b5b'},tv:{bg:'#131722',grid:'#1e222d',txt:'#b2b5be',up:'#26a69a',dn:'#ef5350'},claro:{bg:'#ffffff',grid:'#e6e9ee',txt:'#4a5160',up:'#089981',dn:'#f23645'},negro:{bg:'#000000',grid:'#1a1a1a',txt:'#9aa0aa',up:'#00e676',dn:'#ff1744'}};
@@ -990,7 +997,7 @@ function repClick(p){if(!repSel||!p)return;if(p.time==null){alert('Haz clic sobr
   var ni=Math.max(limIni(),Math.min(lo,limFin()));
   if(ni>idx){alert('Elige una vela que ya esté visible (el futuro está oculto).');return}
   var hay=ses&&((ses.cerr&&ses.cerr.length)||(ses.pos&&ses.pos.length)||(ses.pend&&ses.pend.length));
-  if(hay&&!confirm('Para empezar el replay desde esa vela se reinicia la sesión (se borran las operaciones de este backtest; los dibujos se conservan). ¿Continuar?'))return;
+  if(hay&&!conf('Para empezar el replay desde esa vela se reinicia la sesión (se borran las operaciones de este backtest; los dibujos se conservan). ¿Continuar?'))return;
   repOff();parar();var d0=ses.desde,h0=ses.hasta,dib=ses.dib;ses=nuevaSesion();ses.desde=d0;ses.hasta=h0;ses.dib=dib||[];sesActual().ses=ses;idx=ni;
   repintar();pintaRango();guardaSes();pintaSelSes();pintaTodo();chart.timeScale().scrollToRealTime()}
 function repOff(){repSel=false;$('bRep').classList.remove('on');$('repBan').classList.add('hide');$('cw').classList.remove('repSel')}
@@ -1065,7 +1072,7 @@ function enviarJournal(){
   var M=$('envMsg');M.className='msg';M.textContent='';
   if(!ses||!ses.cerr.length){M.textContent='Esta sesión no tiene operaciones cerradas.';return}
   if(typeof window.__enviar!=='function'){M.className='msg dn';M.textContent='No se pudo conectar con el journal. Recarga la página.';return}
-  var c=sesActual();if(c.enviado&&!confirm('Esta sesión ya se envió al journal. ¿Enviar otra copia (crea otro journal)?'))return;
+  var c=sesActual();if(c.enviado&&!conf('Esta sesión ya se envió al journal. ¿Enviar otra copia (crea otro journal)?'))return;
   var nombre='Backtest · '+c.nombre;
   var ops=ses.cerr.map(function(x){var f=fechaTxt(x.t0);return {fecha:f.slice(0,10),hora:f.slice(11,16),sim:'XAUUSD',dir:x.dir,lotes:x.lots,ent:+x.ent.toFixed(2),sl:x.sl!=null?+x.sl.toFixed(2):null,tp:x.tp!=null?+x.tp.toFixed(2):null,sal:+x.sal.toFixed(2),pl:x.pl,auto:false,setup:'',emo:'',plan:'',notas:'Backtest · cierre por '+x.motivo,imgs:[],bt:true}});
   M.textContent='Enviando…';$('bEnv').disabled=true;
