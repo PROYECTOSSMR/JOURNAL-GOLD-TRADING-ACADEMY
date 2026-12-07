@@ -1,6 +1,6 @@
 // Service worker · Journal Gold Trading Academy
 // Sube el número de VERSION cada vez que publiques una versión nueva de la app.
-var VERSION = 'jgta-v33';
+var VERSION = 'jgta-v34';
 var SHELL = ['./', './index.html', './backtest.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
