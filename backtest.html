@@ -215,10 +215,11 @@ h3{font-size:14px;margin:10px 0 6px}
             <div><label id="lSL">Stop Loss (pips)</label><input type="number" id="slD" step="1" value="20"></div><div><label id="lTP">Take Profit (pips)</label><input type="number" id="tpD" step="1" value="30"></div>
             <div class="full chips" style="grid-column:1/3"><span class="mut" style="font-size:12px;align-self:center">Ratio:</span><button class="btn sec sm" data-rr="1">1:1</button><button class="btn sec sm" data-rr="1.5">1:1,5</button><button class="btn sec sm" data-rr="2">1:2</button><button class="btn sec sm" data-rr="3">1:3</button></div>
             <div class="full" id="autoBox" style="grid-column:1/3"></div>
+            <div class="full" style="grid-column:1/3"><label>Vista previa en el gráfico (arrastra las líneas SL y TP)</label><select id="lado"><option value="BUY">Compra · SL abajo, TP arriba</option><option value="SELL">Venta · SL arriba, TP abajo</option><option value="NO">Sin vista previa</option></select></div>
             <div><label>Tipo de orden</label><select id="ordTipo"><option value="mkt">Mercado (ya)</option><option value="lim">Límite</option><option value="stp">Stop</option></select></div><div><label>Precio de la orden</label><div class="pxr"><input type="number" id="ordPx" step="0.01" placeholder="solo límite / stop"><button class="btn sec sm" id="ordPick" title="Fijar el precio de entrada con un clic en el gráfico">📍</button></div></div>
           </div>
           <div class="bar" style="margin-top:10px"><button class="btn buy" id="bBuy" style="flex:1">COMPRAR</button><button class="btn sell" id="bSell" style="flex:1">VENDER</button></div>
-          <details id="avz" style="margin-top:10px"><summary class="btn sec sm" style="cursor:pointer;list-style:none;text-align:center">⚙ Ajustes avanzados <span class="mut" style="font-size:11px;font-weight:400">(versión 32)</span></summary>
+          <details id="avz" style="margin-top:10px"><summary class="btn sec sm" style="cursor:pointer;list-style:none;text-align:center">⚙ Ajustes avanzados <span class="mut" style="font-size:11px;font-weight:400">(versión 33)</span></summary>
           <div class="g2" style="margin-top:8px">
             <div class="full" style="grid-column:1/3"><label class="chk"><input type="checkbox" id="lotAuto" checked> Calcular los lotes automáticamente (recomendado)</label></div>
             <div><label>Lotes</label><input type="number" id="lots" step="0.01" value="0.05"></div><div><label>Riesgo en dólares ($)</label><input type="number" id="rkU" step="1" min="0" placeholder="ej. 50"></div>
@@ -300,7 +301,7 @@ function paso(d){var df=[];for(var i=1;i<Math.min(d.length,400);i++)df.push(d[i]
 
 // ---------- estado ----------
 var vis=[],cand=[],dver=0,D=null,baseTf=60,idx=0,tfSec=60,agg={},chart=null,serie=null,timer=null,lineas=[],ses=null,fileId=null,sesList=[],sesId=null;
-function nuevaSesion(){return {bal:+$('cap').value||5000,pos:[],pend:[],dib:[],cerr:[],n:0,desde:null,hasta:null}}
+function nuevaSesion(){return {bal:+$('cap').value||5000,cap0:+$('cap').value||5000,pos:[],pend:[],dib:[],cerr:[],n:0,desde:null,hasta:null}}
 function fmt(n){return (n<0?'-':'')+'$'+Math.abs(n).toFixed(2)}
 function cls(n){return n>0?'up':n<0?'dn':''}
 function horaTxt(t){var d=new Date(t*1000),z=function(x){return (x<10?'0':'')+x},h=z(d.getUTCHours())+':'+z(d.getUTCMinutes()),f=(APAR.fechaTxt||'').trim();return f?f+' '+h:h}
@@ -365,11 +366,12 @@ $('rkU').oninput=function(){var v=+this.value||0;$('rkP').value=v>0?(Math.round(
 $('rkP').addEventListener('input',function(){var v=+this.value||0;if(ae$()!==$('rkU'))$('rkU').value=v>0?(Math.round(v/100*balRk()*100)/100):'';uniTxt()});
 Array.prototype.forEach.call(document.querySelectorAll('[data-rk]'),function(b){b.onclick=function(){$('rkP').value=b.getAttribute('data-rk');$('rkU').value=Math.round(+b.getAttribute('data-rk')/100*balRk()*100)/100;uniTxt()}});
 Array.prototype.forEach.call(document.querySelectorAll('[data-rr]'),function(b){b.onclick=function(){var sl=+$('slD').value||0;if(!(sl>0))return;$('tpD').value=Math.round(sl*+b.getAttribute('data-rr')*100)/100;uniTxt()}});
+$('lado').addEventListener('change',function(){if(ses)pintaLineas()});
 ['slP','tpP','ordPx','ordTipo','lotAuto','cap'].forEach(function(k){$(k).addEventListener('input',uniTxt);$(k).addEventListener('change',uniTxt)});
 $('pip1').onclick=function(){setPip(1)};$('pip01').onclick=function(){setPip(0.1)};
 $('slU').oninput=function(){var v=parseFloat(this.value),l=lotsV();if(v>0&&l>0){$('slD').value=Math.round(v/(l*CONTRATO)/UNI*100)/100}else if(this.value==='')$('slD').value='';uniTxt();if(ses)pintaLineas()};
 $('tpU').oninput=function(){var v=parseFloat(this.value),l=lotsV();if(v>0&&l>0){$('tpD').value=Math.round(v/(l*CONTRATO)/UNI*100)/100}else if(this.value==='')$('tpD').value='';uniTxt();if(ses)pintaLineas()};
-['slD','tpD','lots'].forEach(function(k){$(k).addEventListener('input',uniTxt)});
+['slD','tpD','lots','rkP'].forEach(function(k){$(k).addEventListener('input',function(){uniTxt();if(ses)pintaLineas()})});
 function entrar(dir){
   if(!ses)return;uniTxt();var c=D[idx][4],sp=+$('spr').value||0,lots=+$('lots').value,tipo=$('ordTipo').value;
   if(!(lots>0)){alert('Pon los lotes');return}
@@ -421,11 +423,15 @@ function avanzar(n,repaint){
 
 // ---------- interfaz ----------
 function pvInfo(){var c=D?D[idx][4]:0,tipo=$('ordTipo').value,px=tipo!=='mkt'?(+$('ordPx').value||0):0,sl=+$('slP').value||0,tp=+$('tpP').value||0,lots=+$('lots').value||0,e=px||c;return {c:c,tipo:tipo,px:px,sl:sl,tp:tp,lots:lots,e:e}}
-function prevLineas(){var v=pvInfo();if(!D)return;
+function planNiv(){var v=pvInfo(),lado=($('lado')&&$('lado').value)||'BUY',e=v.px||v.c,out={e:e,lado:lado,sl:0,slK:null,tp:0,tpK:null};if(lado==='NO'||!(e>0))return out;var b=lado==='BUY',ds=(+$('slD').value||0)*UNI,dt=(+$('tpD').value||0)*UNI;
+  if(v.sl>0){out.sl=v.sl;out.slK='slP'}else if(ds>0){out.sl=b?e-ds:e+ds;out.slK='slD'}
+  if(v.tp>0){out.tp=v.tp;out.tpK='tpP'}else if(dt>0){out.tp=b?e+dt:e-dt;out.tpK='tpD'}return out}
+function prevLineas(){var v=pvInfo(),pn=planNiv();if(!D)return;
   function t(base,pr){var d=Math.abs(pr-v.e);return base+'  '+(d/PIPSZ).toFixed(1).replace(/\.0$/,'')+' pips · $'+(d*v.lots*CONTRATO).toFixed(2)}
   if(v.px)lineas.push(serie.createPriceLine({price:v.px,color:'#5aa9ff',lineWidth:2,lineStyle:2,title:'Entrada '+(v.tipo==='lim'?'límite':'stop')}));
-  if(v.sl)lineas.push(serie.createPriceLine({price:v.sl,color:'#ef5b5b',lineWidth:2,lineStyle:2,title:t('SL',v.sl)}));
-  if(v.tp)lineas.push(serie.createPriceLine({price:v.tp,color:'#27c281',lineWidth:2,lineStyle:2,title:t('TP',v.tp)}))}
+  function t2(base,pr,neg){var d=Math.abs(pr-v.e),u=d*v.lots*CONTRATO;return base+'  '+(neg?'-$':'+$')+u.toFixed(2)+' · '+(d/PIPSZ).toFixed(1).replace(/\.0$/,'')+' pips'}
+  if(pn.sl)lineas.push(serie.createPriceLine({price:pn.sl,color:'#ef5b5b',lineWidth:2,lineStyle:2,title:t2('SL',pn.sl,true)}));
+  if(pn.tp)lineas.push(serie.createPriceLine({price:pn.tp,color:'#27c281',lineWidth:2,lineStyle:2,title:t2('TP',pn.tp,false)}))}
 function pintaLineas(){
   lineas.forEach(function(l){serie.removePriceLine(l)});lineas=[];if(!ses)return;prevLineas();
   ses.pos.forEach(function(p){
@@ -551,7 +557,10 @@ $('bNuevo').onclick=function(){parar();guardaSes();$('vApp').classList.add('hide
 $('bGo').onclick=function(){var v=$('goDate').value;if(!v)return;manual=false;parar();var t=parseFecha(v.replace('T',' '));var lo=0,hi=D.length-1;while(lo<hi){var m=(lo+hi)>>1;if(D[m][0]<t)lo=m+1;else hi=m}
   if(lo<idx){alert('Solo puedes avanzar en el tiempo, no retroceder (para no ver el futuro). Reinicia la sesión para volver al principio.');return}
   avanzar(lo-idx,true)};
-$('cap').onchange=function(){if(ses&&!ses.cerr.length&&!ses.pos.length){ses.bal=+$('cap').value||5000;pintaTodo()}};
+$('cap').onchange=function(){if(!ses)return;var v=+this.value||5000,hay=ses.cerr.length||ses.pos.length||ses.pend.length;
+  if(!hay){ses.bal=v;ses.cap0=v;guardaSes();pintaTodo();return}
+  if(!conf('Cambiar el tamaño de la cuenta reinicia la sesión: se borran las operaciones de este backtest (los dibujos se conservan). ¿Continuar?')){this.value=ses.cap0||Math.round(ses.bal-ses.cerr.reduce(function(a,x){return a+x.pl},0));uniTxt();return}
+  repOff();parar();var d0=ses.desde,h0=ses.hasta,dib=ses.dib;ses=nuevaSesion();ses.desde=d0;ses.hasta=h0;ses.dib=dib||[];sesActual().ses=ses;repintar();pintaRango();guardaSes();pintaSelSes();pintaTodo()};
 $('bExp').onclick=function(){if(!ses||!ses.cerr.length){alert('No hay operaciones cerradas');return}
   var r=['id,tipo,lotes,entrada,salida,motivo,apertura,cierre,resultado'];ses.cerr.forEach(function(x){r.push([x.id,x.dir,x.lots,x.ent.toFixed(2),x.sal.toFixed(2),x.motivo,fechaTxt(x.t0),fechaTxt(x.t1),x.pl].join(','))});
   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([r.join('\n')],{type:'text/csv'}));a.download='backtest-operaciones.csv';a.click()};
@@ -593,7 +602,7 @@ $('bEnv').onclick=function(){enviarJournal()};
 document.addEventListener('keydown',function(e){if(!D||/INPUT|SELECT/.test((e.target||{}).tagName))return;if(e.key===' '){e.preventDefault();play()}else if(e.key==='ArrowRight'){parar();avanzar(1)}});
 function yDe(e){return e.clientY-$('chart').getBoundingClientRect().top}
 function lineaCerca(y){var best=null,bd=7;if(!ses||!serie)return null;
-  var v=pvInfo();[['ordPx',v.px],['slP',v.sl],['tpP',v.tp]].forEach(function(a){if(!a[1])return;var yy=serie.priceToCoordinate(a[1]);if(yy==null)return;var d=Math.abs(yy-y);if(d<bd){bd=d;best={pv:a[0]}}});ses.pos.forEach(function(p){['sl','tp'].forEach(function(k){if(p[k]==null)return;var yy=serie.priceToCoordinate(p[k]);if(yy==null)return;var d=Math.abs(yy-y);if(d<bd){bd=d;best={p:p,k:k}}})});
+  var v=pvInfo(),pn=planNiv();[['ordPx',v.px],[pn.slK,pn.sl],[pn.tpK,pn.tp]].forEach(function(a){if(!a[0]||!a[1])return;var yy=serie.priceToCoordinate(a[1]);if(yy==null)return;var d=Math.abs(yy-y);if(d<bd){bd=d;best={pv:a[0]}}});ses.pos.forEach(function(p){['sl','tp'].forEach(function(k){if(p[k]==null)return;var yy=serie.priceToCoordinate(p[k]);if(yy==null)return;var d=Math.abs(yy-y);if(d<bd){bd=d;best={p:p,k:k}}})});
   ses.pend.forEach(function(o){var yy=serie.priceToCoordinate(o.price);if(yy==null)return;var d=Math.abs(yy-y);if(d<bd){bd=d;best={p:o,k:'price',pend:true}}});return best}
 var drag=null,cel=$('chart'),pick=null;
 function pickOn(k){pick=pick===k?null:k;cel.classList.toggle('pick',!!pick);var m={slP:'SL',tpP:'TP',ordPx:'precio de entrada'};if(pick){$('reloj').textContent='📍 Haz clic en el gráfico para fijar el '+m[pick]+'. (Vuelve a tocar 📍 para cancelar)'}else pintaTodo(true)}
@@ -602,7 +611,9 @@ $('slPick').onclick=function(){pickOn('slP')};$('tpPick').onclick=function(){pic
 cel.addEventListener('pointerdown',function(e){if(!pick)return;var pr=serie.coordinateToPrice(yDe(e));if(pr==null)return;e.stopImmediatePropagation();e.preventDefault();$(pick).value=(Math.round(pr*100)/100).toFixed(2);pick=null;cel.classList.remove('pick');pintaLineas();pintaTodo(true)},true);
 cel.addEventListener('pointerdown',function(e){if(herr!=='cursor')return;var h=lineaCerca(yDe(e));if(!h)return;drag=h;e.stopPropagation();e.preventDefault();chart.applyOptions({handleScroll:false,handleScale:false});try{cel.setPointerCapture(e.pointerId)}catch(x){}},true);
 cel.addEventListener('pointermove',function(e){
-  if(drag&&drag.pv){e.stopPropagation();var q=serie.coordinateToPrice(yDe(e));if(q==null)return;$(drag.pv).value=(Math.round(q*100)/100).toFixed(2);pintaLineas();return}
+  if(drag&&drag.pv){e.stopPropagation();var q=serie.coordinateToPrice(yDe(e));if(q==null)return;
+    if(drag.pv==='slD'||drag.pv==='tpD'){var en=planNiv().e,pp=Math.max(0.1,Math.round(Math.abs(q-en)/UNI*10)/10);$(drag.pv).value=(UNIT==='pts'?pp.toFixed(1):String(Math.round(pp)||1));uniTxt();pintaLineas();return}
+    $(drag.pv).value=(Math.round(q*100)/100).toFixed(2);uniTxt();pintaLineas();return}
   if(drag){e.stopPropagation();var pr=serie.coordinateToPrice(yDe(e));if(pr==null)return;var c=D[idx][4],p=drag.p,buy=p.dir==='BUY',k=drag.k;
     pr=Math.round(pr*100)/100;
     if(drag.pend){if(p.tipo==='lim')pr=buy?Math.min(pr,c-0.1):Math.max(pr,c+0.1);else pr=buy?Math.max(pr,c+0.1):Math.min(pr,c-0.1)}
