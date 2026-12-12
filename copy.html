@@ -49,13 +49,13 @@ summary{cursor:pointer;font-weight:700}
   <div class="logo">Copy Trading <span>GTA</span></div>
   <div class="mut" style="text-align:center">Copia las señales del profesor en tu MT5</div>
   <div id="rgN" class="hide"><label>Tu nombre</label><input id="nom" maxlength="40" autocomplete="name"></div>
-  <div><label>Correo</label><input id="em" type="email" autocomplete="email"></div>
+  <div><label>Usuario o correo</label><input id="em" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
   <div><label>Contraseña</label><input id="pw" type="password" autocomplete="current-password"></div>
   <div class="err" id="lerr"></div>
   <button class="btn" id="lgo">Entrar</button>
   <button class="btn sec sm" id="lmod">No tengo cuenta · Registrarme</button>
   <button class="btn sec sm" id="lreset">Olvidé mi contraseña</button>
-  <div class="mut" style="font-size:12px;text-align:center">Si ya tienes cuenta en el Journal, entra con el mismo correo y contraseña.</div>
+  <div class="mut" style="font-size:12px;text-align:center">Si ya tienes cuenta en el Journal, entra con el mismo usuario y contraseña.</div>
 </div></div>
 
 <div id="app" class="wrap hide">
@@ -100,6 +100,7 @@ var FB={apiKey:"AIzaSyCXmGNXBVFolxqdeRvTVFg-_6iw-NnDCHc",authDomain:"journal-tra
 var app=initializeApp(FB),auth=getAuth(app),db=getFirestore(app),ADMIN='RzmhYB8ndpbslZ982ufSluTlxNG3';
 var $=function(i){return document.getElementById(i)};
 $('anio').textContent=new Date().getFullYear();
+function emailDe(u){u=u.trim();if(u.indexOf('@')>0)return u;var s=u.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9._-]/g,'-').replace(/\.{2,}/g,'.').replace(/^[.-]+|[.]+$/g,'');return s.length>=3?s+'@journal.app':''}
 var modoReg=false,registrando=false,timer=null,usr=null;
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function toast(m){var t=$('toast');t.textContent=m;t.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.add('hide')},2600)}
@@ -113,15 +114,15 @@ function msgErr(e){var c=(e&&e.code)||'';
   return 'No se pudo completar ('+(c||'error')+').'}
 function vistaLogin(){clearInterval(timer);$('app').classList.add('hide');$('login').classList.remove('hide');$('lerr').textContent=''}
 $('lmod').onclick=function(){modoReg=!modoReg;$('rgN').classList.toggle('hide',!modoReg);$('lgo').textContent=modoReg?'Crear mi cuenta':'Entrar';this.textContent=modoReg?'Ya tengo cuenta · Entrar':'No tengo cuenta · Registrarme';$('pw').autocomplete=modoReg?'new-password':'current-password';$('lerr').textContent=''};
-$('lgo').onclick=function(){var em=$('em').value.trim(),pw=$('pw').value,er=$('lerr');er.textContent='';
-  if(!em||!pw){er.textContent='Escribe tu correo y contraseña.';return}
+$('lgo').onclick=function(){var em=emailDe($('em').value),pw=$('pw').value,er=$('lerr');er.textContent='';
+  if(!em||!pw){er.textContent='Escribe tu usuario (o correo) y contraseña.';return}
   $('lgo').disabled=true;
   if(modoReg){var n=$('nom').value.trim();if(!n){er.textContent='Escribe tu nombre.';$('lgo').disabled=false;return}
     registrando=true;
     createUserWithEmailAndPassword(auth,em,pw).then(function(c){return setDoc(doc(db,'usuarios',c.user.uid),{nombre:n.slice(0,40),estado:'pendiente',creado:serverTimestamp()}).then(function(){registrando=false;entrar(c.user)})})
       .catch(function(e){registrando=false;er.textContent=msgErr(e)}).then(function(){$('lgo').disabled=false})}
   else signInWithEmailAndPassword(auth,em,pw).catch(function(e){er.textContent=msgErr(e)}).then(function(){$('lgo').disabled=false})};
-$('lreset').onclick=function(){var em=$('em').value.trim(),er=$('lerr');if(!em){er.textContent='Escribe tu correo arriba y vuelve a pulsar.';return}
+$('lreset').onclick=function(){var em=emailDe($('em').value),er=$('lerr');if(em&&/@journal\.app$/.test(em)){er.style.color='';er.textContent='Las cuentas con usuario no tienen correo real: pídele al profesor que te cambie la contraseña.';return}if(!em){er.textContent='Escribe tu correo arriba y vuelve a pulsar.';return}
   sendPasswordResetEmail(auth,em).then(function(){er.style.color='var(--up)';er.textContent='Listo: te enviamos un correo para crear una contraseña nueva (revisa también spam).'}).catch(function(e){er.style.color='';er.textContent=msgErr(e)})};
 $('out').onclick=function(){signOut(auth)};
 onAuthStateChanged(auth,function(u){if(registrando)return;usr=u;if(!u)return vistaLogin();entrar(u)});
