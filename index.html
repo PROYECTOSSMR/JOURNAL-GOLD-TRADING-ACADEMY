@@ -619,7 +619,8 @@ function curva(ops){
 
 // ====== COPY TRADING (señales del administrador + seguimiento de cuentas copiadas) ======
 var copyCap=null,SEN=[],senErr=null,senTimer=null,senCargando=false;
-function senLote(s,cap,riesgo,contrato){var pts=Math.abs(s.entrada-s.sl);if(!pts||!cap||!riesgo||!contrato)return null;var l=Math.floor((cap*riesgo/100)/(pts*contrato)*100)/100;return Math.max(0.01,l)}
+function senCt(s,c){return /XAU|GOLD/i.test(s.simbolo||'')&&!(c>=1)?100:c}
+function senLote(s,cap,riesgo,contrato){contrato=senCt(s,contrato);var pts=Math.abs(s.entrada-s.sl);if(!pts||!cap||!riesgo||!contrato)return null;var l=Math.floor((cap*riesgo/100)/(pts*contrato)*100)/100;return Math.max(0.01,l)}
 function senPuntos(s){if(s.cierre==null)return null;return s.lado==='buy'?s.cierre-s.entrada:s.entrada-s.cierre}
 function senR(s){var p=senPuntos(s),r=Math.abs(s.entrada-s.sl);return p==null||!r?null:p/r}
 function senCarga(cb){if(senCargando)return;senCargando=true;
@@ -653,7 +654,7 @@ function pintaCopy(){
   if(!abiertas.length)h+='<div class="empty">No hay señales abiertas ahora.</div>';
   abiertas.forEach(function(s){var rr=Math.abs(s.sl-s.entrada)?(Math.abs(s.tp-s.entrada)/Math.abs(s.entrada-s.sl)):null,l=senLote(s,cap0,riesgo,contrato);
     h+='<div class="card" style="background:var(--card2);margin-bottom:8px"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><b>'+esc(s.simbolo)+'</b><span class="'+(s.lado==='buy'?'up':'dn')+'"><b>'+(s.lado==='buy'?'COMPRA':'VENTA')+'</b></span><span>Entrada <b>'+s.entrada+'</b></span><span class="dn">SL <b>'+s.sl+'</b></span><span class="up">TP <b>'+s.tp+'</b></span>'+(rr?'<span class="mut">R:R 1:'+rr.toFixed(2)+'</span>':'')+'<span class="mut" style="margin-left:auto">'+senAgo(s.t)+'</span></div>'+
-      '<div style="margin-top:6px">'+(l?'Tu lote con '+riesgo+'% de riesgo: <b>'+l.toFixed(2)+'</b> (riesgo ≈ '+fmt(l*Math.abs(s.entrada-s.sl)*contrato)+')':'')+(s.lote?' <span class="mut">· lote del maestro: '+s.lote+'</span>':'')+'</div>'+
+      '<div style="margin-top:6px">'+(l?'Tu lote con '+riesgo+'% de riesgo: <b>'+l.toFixed(2)+'</b> (riesgo ≈ '+fmt(l*Math.abs(s.entrada-s.sl)*senCt(s,contrato))+')':'')+(s.lote?' <span class="mut">· lote del maestro: '+s.lote+'</span>':'')+'</div>'+
       (s.nota?'<div class="mut" style="margin-top:4px">'+esc(s.nota)+'</div>':'')+
       (esAdmin?'<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><span class="mut" style="align-self:center">Cerrar:</span><button class="btn sm" data-c="tp" data-s="'+s.id+'">Tocó TP</button><button class="btn dng sm" data-c="sl" data-s="'+s.id+'">Tocó SL</button><button class="btn sec sm" data-c="be" data-s="'+s.id+'">Break-even</button><button class="btn sec sm" data-c="px" data-s="'+s.id+'">Otro precio…</button><button class="btn sec sm" data-c="can" data-s="'+s.id+'">Cancelar señal</button></div>':'')+'</div>'});
   h+='</div>';
