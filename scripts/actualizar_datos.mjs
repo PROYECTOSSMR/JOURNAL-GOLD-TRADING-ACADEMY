@@ -26,7 +26,12 @@ function ultimoTs(archivo) {
   }
   return 0;
 }
-const archivoDe = anio => path.join(DIR, `${SIMBOLO}_M1_${anio}.csv`);
+const RAIZ = process.env.RAIZ_DIR || '.';
+// busca el CSV del año en la carpeta datos y, si no está ahí, en la raíz del repositorio
+const archivoDe = anio => {
+  const n = `${SIMBOLO}_M1_${anio}.csv`, a = path.join(DIR, n), b = path.join(RAIZ, n);
+  return fs.existsSync(a) ? a : fs.existsSync(b) ? b : a;
+};
 
 const ahora = new Date();
 const finConocido = Date.now() - 10 * 60e3; // evita velas incompletas
