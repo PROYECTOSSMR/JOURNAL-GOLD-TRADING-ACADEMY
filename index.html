@@ -323,7 +323,7 @@ var FB={
   appId:"1:106942864827:web:abdd6d2ff5193b1a9af89e"
 };
 var ADMIN_UID='RzmhYB8ndpbslZ982ufSluTlxNG3';
-var WHATSAPP='573003840905',PRECIO_MES=12,PRECIO_ANIO=99,DIAS_PRUEBA=7,LIM_OPS=30,LIM_DIARIOS=1,SUB=null;
+var PAYPAL='sanfel0586@hotmail.com',WHATSAPP='573003840905',PRECIO_MES=12,PRECIO_ANIO=99,DIAS_PRUEBA=7,LIM_OPS=30,LIM_DIARIOS=1,SUB=null;
 Array.prototype.forEach.call(document.querySelectorAll('.anio'),function(e){e.textContent=new Date().getFullYear()});
 var fbApp=initializeApp(FB),auth=getAuth(fbApp),db=getFirestore(fbApp);
 var $=function(id){return document.getElementById(id)};
@@ -480,10 +480,11 @@ function bannerSub(){var b=$('bSus');if(!SUB||(SUB.tipo!=='prueba'&&SUB.tipo!=='
 function entrar(){bannerSub();$('tSus').classList.toggle('hide',esAdmin);$('hola').textContent='· '+user;$('tUsu').classList.toggle('hide',!esAdmin);pantalla('app');tab='resumen';render();if(esAdmin)contarPend()}
 
 // ====== SUSCRIPCIÓN (alumno) ======
+function ppLink(m,per){return 'https://www.paypal.com/cgi-bin/webscr?cmd=_xclick&business='+encodeURIComponent(PAYPAL)+'&item_name='+encodeURIComponent('Gold Journal Pro '+per+' - usuario '+user)+'&amount='+m+'&currency_code=USD&no_shipping=1&custom='+encodeURIComponent(uid||'')}
 function vSuscripcion(){
   var v=$('v-suscripcion');
   if(esAdmin){v.innerHTML='<div class="card"><h3>Suscripción</h3><p class="mut" style="margin:6px 0 0">Eres el administrador: tienes acceso total. Gestiona los planes de tus alumnos en la pestaña <b>Usuarios</b>.</p></div>';return}
-  var t=SUB?SUB.tipo:'gratis',d=SUB&&SUB.vence?diasHasta(SUB.vence):0,fmt=function(x){return x?x.toLocaleDateString():'-'};
+  var t=SUB?SUB.tipo:'gratis',d=SUB&&SUB.vence?diasHasta(SUB.vence):0,fmt=function(x){return x?x.toLocaleDateString(window.GTA_loc?GTA_loc():undefined):'-'};
   var est=t==='prueba'?'Prueba Pro gratis · '+(d===1?'te queda 1 día':'te quedan '+d+' días'):t==='activa'?'Pro activo hasta el '+fmt(SUB.vence)+' ('+d+' días)':t==='sinlimite'?'Pro sin límite de tiempo':'Plan Gratis'+(SUB&&SUB.vence?' (tu Pro terminó el '+fmt(SUB.vence)+')':'');
   var wa=function(p){return waLink('Hola, quiero el plan '+p+' del Gold Journal Pro. Mi usuario es: '+user)};
   var li=function(x){return '<li style="margin:4px 0">'+x+'</li>'};
@@ -492,7 +493,8 @@ function vSuscripcion(){
    '<div class="card"><h3>Gratis</h3><div style="font:700 26px var(--num,system-ui);margin:6px 0">0 USD</div><ul style="padding-left:18px;margin:0" class="mut">'+li('1 journal')+li('Hasta '+LIM_OPS+' operaciones')+li('Resumen, historial, calendario, estrategias y reglas')+li('Backtest')+'</ul></div>'+
    '<div class="card" style="border-color:var(--gold)"><h3 style="color:var(--gold)">Pro</h3><div style="font:700 26px var(--num,system-ui);margin:6px 0">'+PRECIO_MES+' USD <span class="mut" style="font-size:14px;font-weight:500">/ mes</span></div><div class="mut" style="margin:-2px 0 6px">o '+PRECIO_ANIO+' USD al año (ahorras '+Math.round((1-PRECIO_ANIO/(PRECIO_MES*12))*100)+'%)</div><ul style="padding-left:18px;margin:0">'+li('Operaciones ilimitadas')+li('Varios journals (fondeo, real, demo)')+li('Análisis completo de tus operaciones')+li('Vista «Todos los journals»')+li('Todo lo del plan Gratis')+'</ul>'+
    (esPro()&&t!=='sinlimite'?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn sm" target="_blank" rel="noopener" style="text-decoration:none" href="'+wa('de renovación')+'">Renovar por WhatsApp</a></div>':
-    t==='sinlimite'?'':'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn" target="_blank" rel="noopener" style="text-decoration:none" href="'+wa('mensual ('+PRECIO_MES+' USD)')+'">Mensual · '+PRECIO_MES+' USD</a><a class="btn sec" target="_blank" rel="noopener" style="text-decoration:none" href="'+wa('anual ('+PRECIO_ANIO+' USD)')+'">Anual · '+PRECIO_ANIO+' USD</a></div>')+'</div></div>'+
+    t==='sinlimite'?'':'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn" target="_blank" rel="noopener" style="text-decoration:none" href="'+wa('mensual ('+PRECIO_MES+' USD)')+'">Mensual · '+PRECIO_MES+' USD</a><a class="btn sec" target="_blank" rel="noopener" style="text-decoration:none" href="'+wa('anual ('+PRECIO_ANIO+' USD)')+'">Anual · '+PRECIO_ANIO+' USD</a></div>')+
+    (t==='sinlimite'?'':'<div class="mut" style="font-size:12px;margin:14px 0 6px">Pagar con PayPal</div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" target="_blank" rel="noopener" style="text-decoration:none" href="'+ppLink(PRECIO_MES,'mensual')+'">PayPal · '+PRECIO_MES+' USD / mes</a><a class="btn sec" target="_blank" rel="noopener" style="text-decoration:none" href="'+ppLink(PRECIO_ANIO,'anual')+'">PayPal · '+PRECIO_ANIO+' USD / año</a></div><p class="mut" style="font-size:12px;margin:8px 0 0">Después de pagar, envíanos el comprobante por WhatsApp con tu usuario y activamos tu plan.</p>')+'</div></div>'+
    '<p class="mut" style="font-size:12.5px;margin-top:12px">Para activar tu plan escríbenos por WhatsApp con tu usuario «'+esc(user)+'». Tus operaciones siempre quedan guardadas, aunque pases al plan Gratis.</p>'}
 function salir(){signOut(auth).then(function(){location.reload()})}
 
