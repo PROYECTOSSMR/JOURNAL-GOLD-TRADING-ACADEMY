@@ -512,13 +512,13 @@ function vUsuarios(){
     a.sort(function(x,y){return y.t-x.t});
     if(!a.length){$('uL').textContent='Todavía no se ha registrado nadie.';return}
     var pro=0,pru=0;a.forEach(function(x){var e=estadoSub(x,x.sub);if(e.t==='Pro')pro++;if(e.t==='prueba')pru++});
-    var h='<p class="mut" style="margin:0 0 8px;font-size:13px">'+pro+' en Pro · '+pru+' en prueba · '+a.length+' en total. «Aprobar Copy / Bloquear» controla el acceso al Copy Trading; el Bloqueo también saca a la persona del Journal.</p><div class="tw"><table><thead><tr><th>Usuario</th><th>Plan</th><th>Vence</th><th>Copy Trading</th><th>Registro</th><th></th></tr></thead><tbody>';
+    var h='<p class="mut" style="margin:0 0 8px;font-size:13px">'+pro+' en Pro · '+pru+' en prueba · '+a.length+' en total. «Bloquear» saca a la persona del Journal; «Desbloquear» le devuelve el acceso.</p><div class="tw"><table><thead><tr><th>Usuario</th><th>Plan</th><th>Vence</th><th>Registro</th><th></th></tr></thead><tbody>';
     a.forEach(function(x){
-      var e=estadoSub(x,x.sub),col=x.estado==='activo'?'up':x.estado==='bloqueado'?'dn':'',d=e.v?diasHasta(e.v):null;
-      h+='<tr><td>'+esc(x.nombre)+'</td><td class="'+e.col+'"><b>'+e.t+'</b></td><td>'+(e.v?e.v.toLocaleDateString()+(d!==null&&d>0?' <span class="mut">('+d+' d)</span>':''):'-')+'</td><td class="'+col+'"><b>'+esc(x.estado)+'</b></td><td>'+(x.t?new Date(x.t).toLocaleDateString():'-')+'</td><td>'+
+      var e=estadoSub(x,x.sub),d=e.v?diasHasta(e.v):null;
+      h+='<tr><td>'+esc(x.nombre)+(x.estado==='bloqueado'?' <span class="dn"><b>· bloqueado</b></span>':'')+'</td><td class="'+e.col+'"><b>'+e.t+'</b></td><td>'+(e.v?e.v.toLocaleDateString()+(d!==null&&d>0?' <span class="mut">('+d+' d)</span>':''):'-')+'</td><td>'+(x.t?new Date(x.t).toLocaleDateString():'-')+'</td><td>'+
         '<button class="btn sm" data-p="'+x.id+'" data-d="30">+30 días</button> <button class="btn sm" data-p="'+x.id+'" data-d="365">+1 año</button> <button class="btn sec sm" data-p="'+x.id+'" data-d="7">+7</button> '+
-        (x.estado!=='activo'?'<button class="btn sec sm" data-u="'+x.id+'" data-e="activo">Aprobar Copy</button> ':'')+
-        (x.estado!=='bloqueado'?'<button class="btn dng sm" data-u="'+x.id+'" data-e="bloqueado">Bloquear</button>':'')+'</td></tr>'});
+        
+        (x.estado!=='bloqueado'?'<button class="btn dng sm" data-u="'+x.id+'" data-e="bloqueado">Bloquear</button>':'<button class="btn sec sm" data-u="'+x.id+'" data-e="pendiente">Desbloquear</button>')+'</td></tr>'});
     $('uL').innerHTML=h+'</tbody></table></div>';
     Array.prototype.forEach.call($('uL').querySelectorAll('button[data-u]'),function(b){b.onclick=function(){
       b.disabled=true;updateDoc(doc(db,'usuarios',b.getAttribute('data-u')),{estado:b.getAttribute('data-e')}).then(function(){toast('Listo');vUsuarios()}).catch(function(e){b.disabled=false;toast(msgErr(e))})}});
