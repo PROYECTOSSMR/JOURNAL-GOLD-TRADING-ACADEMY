@@ -71,6 +71,13 @@ th{color:var(--mut);font-weight:500}
 #vApp.fs .layout>div:last-child{overflow:auto}#chart.ns{cursor:ns-resize}
 .drop{border:2px dashed var(--line);border-radius:var(--r);padding:34px 16px;text-align:center;color:var(--mut);cursor:pointer}
 .drop:hover{border-color:var(--gold)}
+.acBox{border:1px solid rgba(229,185,74,.35);background:linear-gradient(160deg,rgba(229,185,74,.12),rgba(39,194,129,.06));border-radius:16px;padding:20px 18px;text-align:center}
+.acBox .acT{font-size:20px;font-weight:700;color:var(--tx)}.acBox .acN{color:var(--mut);font-size:13px;margin:4px 0 14px}
+.acBig{width:100%;max-width:420px;padding:15px 18px;font-size:17px;border-radius:12px}
+.acOt{margin-top:14px;color:var(--mut);font-size:13px;display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap}
+.acOk{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--up);margin-right:6px;box-shadow:0 0 0 3px rgba(39,194,129,.2)}
+#propios{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}#propios>summary{cursor:pointer;color:var(--mut);font-size:14px;padding:4px 0}#propios>summary:hover{color:var(--gold)}#propios[open]>summary{margin-bottom:12px}
+
 .err{color:var(--dn);font-size:13px;min-height:18px}
 .pie{text-align:center;color:var(--mut);font-size:12px;padding:14px}
 h3{font-size:14px;margin:10px 0 6px}
@@ -168,13 +175,15 @@ label.sw{position:relative;display:inline-block;width:42px;height:24px;margin:0}
   <div class="top"><h1>Backtesting · Gold Trading Academy</h1><span class="mut" id="info"></span><a href="./">← Volver al journal</a></div>
 
   <div id="vCarga" class="card">
-    <h3 style="margin-top:0">1. Carga tus datos históricos</h3>
-    <div class="drop" id="drop">📂 Toca para elegir el archivo CSV (o arrástralo aquí)<br><small>Se guarda en tu navegador; no se sube a ningún servidor.</small></div>
-    <input type="file" id="file" accept=".csv,.txt,.tsv" class="hide">
-    <div id="acad" class="hide"><h3>Datos de la academia</h3><div class="mut" style="margin:-4px 0 8px">Listos para usar, sin cargar archivos.</div><div id="acadL"></div></div>
+    <h3 style="margin-top:0">Backtesting de oro (XAUUSD)</h3>
+    <div id="acad"><div class="mut" id="acadL">Buscando los datos de la academia…</div></div>
     <div class="err" id="cErr"></div>
-    <p class="mut" style="font-size:13px;margin:10px 0 0">Cómo exportarlo en MetaTrader 5: menú <b>Ver → Símbolos → pestaña Barras</b>, elige <b>XAUUSD</b> y el marco <b>M1</b> (o M5), pulsa <b>Solicitar</b> con las fechas que quieras y luego <b>Exportar barras</b>. También acepta CSV con columnas fecha/hora, apertura, máximo, mínimo, cierre.</p>
-    <div id="guardados"></div>
+    <details id="propios" open><summary>Cargar mis propios datos (opcional)</summary>
+      <div class="drop" id="drop">📂 Toca para elegir el archivo CSV (o arrástralo aquí)<br><small>Se guarda en tu navegador; no se sube a ningún servidor.</small></div>
+      <input type="file" id="file" accept=".csv,.txt,.tsv" class="hide">
+      <p class="mut" style="font-size:13px;margin:10px 0 0">Cómo exportarlo en MetaTrader 5: menú <b>Ver → Símbolos → pestaña Barras</b>, elige <b>XAUUSD</b> y el marco <b>M1</b> (o M5), pulsa <b>Solicitar</b> con las fechas que quieras y luego <b>Exportar barras</b>. También acepta CSV con columnas fecha/hora, apertura, máximo, mínimo, cierre.</p>
+      <div id="guardados"></div>
+    </details>
   </div>
 
   <div id="vApp" class="hide">
@@ -507,12 +516,16 @@ function cargarArchivo(f){
   rd.readAsText(f)}
 function nomBonito(a){return a.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ')}
 function cargaAcademia(){
-  if(!/^https?:$/.test(location.protocol))return;
+  if(!/^https?:$/.test(location.protocol)){$('acad').classList.add('hide');return}
   var base=new URL('datos/',location.href).href,lista=[];
+  function anio(x){var m=(x.archivo+' '+x.nombre).match(/20\d\d/);return m?m[0]:x.nombre}
   function pinta(){
-    if(!lista.length)return;$('acad').classList.remove('hide');
-    $('acadL').innerHTML=lista.map(function(x,i){return '<div class="bar"><button class="btn" data-ac="'+i+'">Abrir</button><span>'+x.nombre.replace(/</g,'&lt;')+'</span>'+(x.nota?'<span class="mut">'+x.nota.replace(/</g,'&lt;')+'</span>':'')+'</div>'}).join('');
-    Array.prototype.forEach.call($('acadL').querySelectorAll('[data-ac]'),function(bt){bt.onclick=function(){abreAcademia(lista[+bt.getAttribute('data-ac')],bt)}})}
+    if(!lista.length){$('acad').classList.add('hide');$('propios').open=true;return}
+    lista=lista.slice().sort(function(a,b){return b.archivo<a.archivo?-1:b.archivo>a.archivo?1:0});
+    var p=lista[0],h='<div class="acBox"><div class="acT">XAUUSD · Oro · velas de 1 minuto</div><div class="acN"><span class="acOk"></span>'+(p.nota?p.nota.replace(/</g,'&lt;'):'Datos listos')+'</div><button class="btn acBig" data-ac="0">▶ Abrir Backtest '+anio(p).replace(/</g,'&lt;')+'</button>';
+    if(lista.length>1){h+='<div class="acOt">Otros años: ';for(var i=1;i<lista.length;i++)h+='<button class="btn sec sm" data-ac="'+i+'">'+anio(lista[i]).replace(/</g,'&lt;')+'</button>';h+='</div>'}
+    $('acad').classList.remove('hide');$('acad').innerHTML=h+'</div>';$('propios').open=false;
+    Array.prototype.forEach.call($('acad').querySelectorAll('[data-ac]'),function(bt){bt.onclick=function(){abreAcademia(lista[+bt.getAttribute('data-ac')],bt)}})}
   var idx0=[];
   fetch(base+'index.json',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
     var a=Array.isArray(j)?j:(j.archivos||[]);idx0=a.filter(function(x){return x&&x.archivo}).map(function(x){return {archivo:x.archivo,nombre:x.nombre||nomBonito(x.archivo),nota:x.nota||''}})
@@ -535,10 +548,11 @@ function abreAcademia(x,bt){
   fetch(x.raiz?uR:uD,{cache:'no-cache'}).then(function(r){return (!r.ok&&!x.raiz)?fetch(uR,{cache:'no-cache'}).then(function(r2){return r2.ok?r2:r}):r}).then(function(r){if(!r.ok)throw new Error('No se pudo descargar «'+x.archivo+'» (error '+r.status+'). Revisa que esté dentro de la carpeta datos del repositorio, con ese mismo nombre.');return r.text()}).then(function(txt){
     var d=parseCSV(txt),rec={id:'a_'+x.archivo,nombre:x.nombre,d:d,creado:Date.now()};
     return idbPut(rec).catch(function(){}).then(function(){abrir(rec,false)})
-  }).catch(function(e){$('cErr').textContent=(e&&e.message)||'No se pudo cargar el archivo'}).then(function(){bt.disabled=false;bt.textContent=tx0})}
+  }).catch(function(e){return idbGet('a_'+x.archivo).then(function(r){if(r)return abrir(r,false);$('cErr').textContent=(e&&e.message)||'No se pudo cargar el archivo'})}).then(function(){bt.disabled=false;bt.textContent=tx0})}
 function listaGuardados(){
   idbAll().then(function(all){
-    var h='';if(all.length){h='<h3>Datos guardados en este navegador</h3>';
+    all=all.filter(function(r){return String(r.id).indexOf('a_')!==0});
+    var h='';if(all.length){h='<h3>Mis archivos guardados</h3>';
       all.forEach(function(r){h+='<div class="bar"><button class="btn sec" data-a="'+r.id+'">Abrir</button><span>'+r.nombre+'</span><span class="mut">'+r.d.length.toLocaleString()+' velas · '+fechaTxt(r.d[0][0]).slice(0,10)+' → '+fechaTxt(r.d[r.d.length-1][0]).slice(0,10)+'</span><button class="btn sec sm" data-x="'+r.id+'">Borrar</button></div>'})}
     $('guardados').innerHTML=h;
     Array.prototype.forEach.call($('guardados').querySelectorAll('[data-a]'),function(b){b.onclick=function(){idbGet(b.getAttribute('data-a')).then(function(r){if(r)abrir(r,false)})}});
