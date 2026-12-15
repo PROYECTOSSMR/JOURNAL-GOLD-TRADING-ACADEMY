@@ -1,3 +1,14 @@
-{"archivos":[
- {"archivo":"XAUUSDm_M1_202605010600_202610010600-02.csv","nombre":"XAUUSD M1 · Mayo a Septiembre 2026","nota":"149.000 velas · Exness (demo)"}
-]}
+{
+ "archivos": [
+  {
+   "archivo": "XAUUSD_M1_2026.csv",
+   "nombre": "XAUUSD M1 · 2026",
+   "nota": "hasta 15 dic 2026 · se actualiza solo"
+  },
+  {
+   "archivo": "XAUUSDm_M1_202605010600_202610010600-02.csv",
+   "nombre": "XAUUSD M1 · Mayo a Septiembre 2026",
+   "nota": "149.000 velas · Exness (demo)"
+  }
+ ]
+}
