@@ -25,6 +25,6 @@ jobs:
         run: |
           git config user.name "datos-bot"
           git config user.email "datos-bot@users.noreply.github.com"
-          git add datos
+          git add datos XAUUSD_M1_*.csv
           git diff --cached --quiet || git commit -m "Datos XAUUSD M1 actualizados"
           git push
