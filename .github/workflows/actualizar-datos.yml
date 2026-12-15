@@ -1,0 +1,30 @@
+name: Actualizar datos del Backtest
+
+on:
+  schedule:
+    - cron: '20 6 * * *'   # todos los días 06:20 UTC (1:20 a. m. Colombia)
+  workflow_dispatch:        # también se puede lanzar a mano desde la pestaña Actions
+
+permissions:
+  contents: write
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar dukascopy-node
+        run: npm install --no-save dukascopy-node
+      - name: Traer velas nuevas
+        run: node scripts/actualizar_datos.mjs
+      - name: Guardar cambios
+        run: |
+          git config user.name "datos-bot"
+          git config user.email "datos-bot@users.noreply.github.com"
+          git add datos
+          git diff --cached --quiet || git commit -m "Datos XAUUSD M1 actualizados"
+          git push
