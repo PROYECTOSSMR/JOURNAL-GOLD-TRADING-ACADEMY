@@ -278,7 +278,6 @@ a.tab:hover{color:var(--tx)!important}
       <div class="tab" data-t="estrategias">Estrategias</div>
       <div class="tab" data-t="calendario">Calendario</div>
       <div class="tab" data-t="global">Todos los journals</div>
-      <div class="tab" data-t="copy" id="tCopy">Copy Trading</div>
       <div class="tab" data-t="reglas">Reglas</div>
       <div class="tab hide" data-t="usuarios" id="tUsu">Usuarios</div>
       <a class="tab" href="backtest.html" style="text-decoration:none;color:inherit">Backtest</a>
@@ -293,7 +292,6 @@ a.tab:hover{color:var(--tx)!important}
   <section id="v-historial" class="hide"></section>
   <section id="v-analisis" class="hide"></section>
   <section id="v-global" class="hide"></section>
-  <section id="v-copy" class="hide"></section>
   <section id="v-reglas" class="hide"></section>
   <section id="v-estrategias" class="hide"></section>
   <section id="v-calendario" class="hide"></section>
@@ -448,7 +446,7 @@ function espera(est){pantalla('espera');
   $('esM').textContent=est==='bloqueado'?'El administrador desactivó tu acceso. Comunícate con él.':'Hola '+user+'. Tu cuenta se creó bien. Cuando el administrador la apruebe podrás entrar. Toca "Revisar de nuevo" para comprobar.'}
 $('esR').onclick=function(){if(auth.currentUser)iniciar(auth.currentUser)};
 $('esS').onclick=function(){salir()};
-function entrar(){copyBadge();$('hola').textContent='· '+user;$('tUsu').classList.toggle('hide',!esAdmin);pantalla('app');tab='resumen';render();if(esAdmin)contarPend()}
+function entrar(){$('hola').textContent='· '+user;$('tUsu').classList.toggle('hide',!esAdmin);pantalla('app');tab='resumen';render();if(esAdmin)contarPend()}
 function salir(){signOut(auth).then(function(){location.reload()})}
 
 // ====== administrador: usuarios ======
@@ -514,8 +512,8 @@ function nuevoJournalForm(){
 function render(){
   pintaCuenta();
   Array.prototype.forEach.call($('tabs').children,function(el){el.classList.toggle('on',el.getAttribute('data-t')===tab)});
-  ['resumen','nueva','historial','analisis','estrategias','calendario','global','copy','reglas','usuarios','ajustes'].forEach(function(t){$('v-'+t).classList.toggle('hide',t!==tab)});
-  ({resumen:vResumen,nueva:vNueva,historial:vHistorial,analisis:vAnalisis,estrategias:vEstrategias,calendario:vCalendario,global:vGlobal,copy:vCopy,reglas:vReglas,usuarios:vUsuarios,ajustes:vAjustes})[tab]();
+  ['resumen','nueva','historial','analisis','estrategias','calendario','global','reglas','usuarios','ajustes'].forEach(function(t){$('v-'+t).classList.toggle('hide',t!==tab)});
+  ({resumen:vResumen,nueva:vNueva,historial:vHistorial,analisis:vAnalisis,estrategias:vEstrategias,calendario:vCalendario,global:vGlobal,reglas:vReglas,usuarios:vUsuarios,ajustes:vAjustes})[tab]();
 }
 
 
