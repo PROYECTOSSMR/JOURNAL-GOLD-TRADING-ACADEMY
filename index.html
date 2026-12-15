@@ -260,6 +260,7 @@ a.tab:hover{color:var(--tx)!important}
   <div class="card" style="width:100%;max-width:420px;display:grid;gap:12px;text-align:center">
     <h2 id="esT">Cuenta pendiente</h2>
     <p class="mut" id="esM" style="margin:0"></p>
+    <a class="btn hide" id="esW" target="_blank" rel="noopener" style="text-decoration:none">Renovar por WhatsApp</a>
     <button class="btn" id="esR">Revisar de nuevo</button>
     <button class="btn sec" id="esS">Salir</button>
   </div>
@@ -270,6 +271,7 @@ a.tab:hover{color:var(--tx)!important}
 <div id="app" class="wrap hide">
   <header>
     <h1><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="hA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe6a6"/><stop offset=".55" stop-color="#e6bd55"/><stop offset="1" stop-color="#a87617"/></linearGradient></defs><rect x="2" y="2" width="44" height="44" rx="12" fill="url(#hA)"/><rect x="2.5" y="2.5" width="43" height="43" rx="11.5" fill="none" stroke="#fff" stroke-opacity=".45"/><g fill="#1b1303"><rect x="11" y="22" width="6" height="13" rx="1.5"/><rect x="21" y="14" width="6" height="19" rx="1.5"/><rect x="31" y="9" width="6" height="15" rx="1.5"/></g><g stroke="#1b1303" stroke-width="1.8" stroke-linecap="round"><path d="M14 18v21M24 10v28M34 6v22"/></g></svg><span class="wm"><b>Gold Journal</b><small>Trading Academy <span id="hola"></span></small></span></h1>
+    <div id="bSus" class="card hide" style="margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"></div>
     <div class="tabs" id="tabs">
       <div class="tab on" data-t="resumen">Resumen</div>
       <div class="tab" data-t="nueva">+ Operación</div>
@@ -279,6 +281,7 @@ a.tab:hover{color:var(--tx)!important}
       <div class="tab" data-t="calendario">Calendario</div>
       <div class="tab" data-t="global">Todos los journals</div>
       <div class="tab" data-t="reglas">Reglas</div>
+      <div class="tab" data-t="suscripcion" id="tSus">Suscripción</div>
       <div class="tab hide" data-t="usuarios" id="tUsu">Usuarios</div>
       <a class="tab" href="backtest.html" style="text-decoration:none;color:inherit">Backtest</a>
       <div class="tab" data-t="ajustes">Ajustes</div>
@@ -292,6 +295,7 @@ a.tab:hover{color:var(--tx)!important}
   <section id="v-historial" class="hide"></section>
   <section id="v-analisis" class="hide"></section>
   <section id="v-global" class="hide"></section>
+  <section id="v-suscripcion" class="hide"></section>
   <section id="v-reglas" class="hide"></section>
   <section id="v-estrategias" class="hide"></section>
   <section id="v-calendario" class="hide"></section>
@@ -306,7 +310,7 @@ a.tab:hover{color:var(--tx)!important}
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, Timestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 (function(){
 'use strict';
 // ====== CONFIGURACION DE FIREBASE (datos publicos del proyecto) ======
@@ -319,6 +323,7 @@ var FB={
   appId:"1:106942864827:web:abdd6d2ff5193b1a9af89e"
 };
 var ADMIN_UID='RzmhYB8ndpbslZ982ufSluTlxNG3';
+var WHATSAPP='573003840905',PRECIO_MES=12,PRECIO_ANIO=99,DIAS_PRUEBA=7,LIM_OPS=30,LIM_DIARIOS=1,SUB=null;
 Array.prototype.forEach.call(document.querySelectorAll('.anio'),function(e){e.textContent=new Date().getFullYear()});
 var fbApp=initializeApp(FB),auth=getAuth(fbApp),db=getFirestore(fbApp);
 var $=function(id){return document.getElementById(id)};
@@ -329,6 +334,12 @@ var PREF='journal-trading-v1:';
 var CT={fondeo:'CUENTA DE FONDEO',real:'CUENTA REAL',demo:'CUENTA DEMO'};
 var uid=null,esAdmin=false,registrando=false;
 function refUsu(){return doc(db,'usuarios',uid)}
+function refSub(id){return doc(db,'suscripciones',id||uid)}
+function waLink(t){return 'https://wa.me/'+WHATSAPP+'?text='+encodeURIComponent(t)}
+function esPro(){return !!SUB&&SUB.tipo!=='gratis'}
+function proCard(t){return '<div class="card" style="text-align:center;display:grid;gap:10px;justify-items:center"><h3>'+t+' es del plan Pro</h3><p class="mut" style="margin:0;max-width:420px">Con el plan Gratis tienes 1 journal y hasta '+LIM_OPS+' operaciones. Pasa a Pro por '+PRECIO_MES+' USD al mes para desbloquear esta sección y todo lo demás.</p><button class="btn" id="irSus">Ver planes</button></div>'}
+function irSus(){tab='suscripcion';render()}
+function diasHasta(f){return Math.ceil((f.getTime()-Date.now())/864e5)}
 function imgPut(id,data){return setDoc(doc(db,'usuarios',uid,'imgs',id),{data:data})}
 function imgGet(id){return getDoc(doc(db,'usuarios',uid,'imgs',id)).then(function(r){return r.exists()?r.data().data:null}).catch(function(){return null})}
 function imgDel(id){return deleteDoc(doc(db,'usuarios',uid,'imgs',id)).catch(function(){})}
@@ -432,41 +443,90 @@ onAuthStateChanged(auth,function(u){
   if(!u){uid=null;pantalla('login');return}
   iniciar(u)});
 function iniciar(u){
-  uid=u.uid;esAdmin=(uid===ADMIN_UID);
-  if(esAdmin){user='Administrador';return cargarNube().then(entrar).catch(falla)}
+  uid=u.uid;esAdmin=(uid===ADMIN_UID);SUB=null;
+  if(esAdmin){user='Administrador';SUB={tipo:'admin'};return cargarNube().then(entrar).catch(falla)}
   return getDoc(refUsu()).then(function(d){
     if(!d.exists()){var nom=(u.email||'usuario').split('@')[0];return setDoc(refUsu(),{nombre:nom,estado:'pendiente',creado:serverTimestamp()}).then(function(){return {nombre:nom,estado:'pendiente'}})}
     return d.data()}).then(function(x){
     user=x.nombre;
-    if(x.estado==='activo')return cargarNube().then(entrar);
-    espera(x.estado)}).catch(falla)}
+    if(x.estado==='bloqueado'){espera('bloqueado');return}
+    return getDoc(refSub()).then(function(sd){
+      if(sd.exists()){var v=sd.data().vence&&sd.data().vence.toDate?sd.data().vence.toDate():null;
+        if(v&&v>new Date()){SUB={tipo:sd.data().prueba?'prueba':'activa',vence:v};return cargarNube().then(entrar)}
+        SUB={tipo:'gratis',vence:v,prueba:!!sd.data().prueba};return cargarNube().then(entrar)}
+      // sin suscripción registrada: los alumnos que ya estaban aprobados siguen entrando; los nuevos empiezan su prueba gratis
+      if(x.estado==='activo'){SUB={tipo:'sinlimite'};return cargarNube().then(entrar)}
+      var vence=new Date(Date.now()+DIAS_PRUEBA*864e5);
+      return setDoc(refSub(),{nombre:x.nombre,prueba:true,vence:Timestamp.fromDate(vence),creado:serverTimestamp()}).then(function(){SUB={tipo:'prueba',vence:vence};return cargarNube().then(entrar)})
+    },function(e){ if(x.estado==='activo'){SUB={tipo:'sinlimite'};return cargarNube().then(entrar)} throw e })
+  }).catch(falla)}
 function falla(e){pantalla('login');$('lErr').textContent=msgErr(e)}
 function espera(est){pantalla('espera');
+  var w=$('esW');w.classList.add('hide');
+  if(est==='vencida'){
+    var prueba=SUB&&SUB.prueba;
+    $('esT').textContent=prueba?'Tu prueba gratis terminó':'Tu suscripción venció';
+    $('esM').textContent='Hola '+user+'. '+(prueba?'Tus '+DIAS_PRUEBA+' días de prueba terminaron.':'Tu suscripción venció.')+' Suscríbete por '+PRECIO_MES+' USD al mes o '+PRECIO_ANIO+' USD al año para seguir usando el Journal. Tus operaciones siguen guardadas.';
+    w.textContent=prueba?'Suscribirme por WhatsApp':'Renovar por WhatsApp';w.href=waLink('Hola, quiero '+(prueba?'suscribirme':'renovar')+' el Gold Journal. Mi usuario es: '+user);w.classList.remove('hide');return}
   $('esT').textContent=est==='bloqueado'?'Acceso bloqueado':'Cuenta pendiente de aprobación';
   $('esM').textContent=est==='bloqueado'?'El administrador desactivó tu acceso. Comunícate con él.':'Hola '+user+'. Tu cuenta se creó bien. Cuando el administrador la apruebe podrás entrar. Toca "Revisar de nuevo" para comprobar.'}
 $('esR').onclick=function(){if(auth.currentUser)iniciar(auth.currentUser)};
 $('esS').onclick=function(){salir()};
-function entrar(){$('hola').textContent='· '+user;$('tUsu').classList.toggle('hide',!esAdmin);pantalla('app');tab='resumen';render();if(esAdmin)contarPend()}
+function bannerSub(){var b=$('bSus');if(!SUB||(SUB.tipo!=='prueba'&&SUB.tipo!=='gratis')){b.classList.add('hide');return}
+  var btn='<a class="btn sm" target="_blank" rel="noopener" style="text-decoration:none" href="'+waLink('Hola, quiero suscribirme al Gold Journal Pro. Mi usuario es: '+user)+'">Pasar a Pro · '+PRECIO_MES+' USD/mes</a>';
+  if(SUB.tipo==='prueba'){var d=Math.max(0,diasHasta(SUB.vence));b.innerHTML='<span><b style="color:var(--gold)">Prueba Pro gratis</b> · '+(d===1?'te queda 1 día':'te quedan '+d+' días')+'</span>'+btn}
+  else b.innerHTML='<span><b>Plan Gratis</b> · 1 journal · '+ALL.ops.length+' de '+LIM_OPS+' operaciones</span>'+btn;
+  b.classList.remove('hide')}
+function entrar(){bannerSub();$('tSus').classList.toggle('hide',esAdmin);$('hola').textContent='· '+user;$('tUsu').classList.toggle('hide',!esAdmin);pantalla('app');tab='resumen';render();if(esAdmin)contarPend()}
+
+// ====== SUSCRIPCIÓN (alumno) ======
+function vSuscripcion(){
+  var v=$('v-suscripcion');
+  if(esAdmin){v.innerHTML='<div class="card"><h3>Suscripción</h3><p class="mut" style="margin:6px 0 0">Eres el administrador: tienes acceso total. Gestiona los planes de tus alumnos en la pestaña <b>Usuarios</b>.</p></div>';return}
+  var t=SUB?SUB.tipo:'gratis',d=SUB&&SUB.vence?diasHasta(SUB.vence):0,fmt=function(x){return x?x.toLocaleDateString():'-'};
+  var est=t==='prueba'?'Prueba Pro gratis · '+(d===1?'te queda 1 día':'te quedan '+d+' días'):t==='activa'?'Pro activo hasta el '+fmt(SUB.vence)+' ('+d+' días)':t==='sinlimite'?'Pro sin límite de tiempo':'Plan Gratis'+(SUB&&SUB.vence?' (tu Pro terminó el '+fmt(SUB.vence)+')':'');
+  var wa=function(p){return waLink('Hola, quiero el plan '+p+' del Gold Journal Pro. Mi usuario es: '+user)};
+  var li=function(x){return '<li style="margin:4px 0">'+x+'</li>'};
+  v.innerHTML='<div class="card"><div class="calh"><h3>Mi suscripción</h3></div><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center"><div><div class="mut" style="font-size:12px">Usuario</div><b>'+esc(user)+'</b></div><div><div class="mut" style="font-size:12px">Plan actual</div><b class="'+(esPro()?'up':'')+'">'+est+'</b></div><div><div class="mut" style="font-size:12px">Operaciones</div><b>'+ALL.ops.length+(esPro()?'':' de '+LIM_OPS)+'</b></div></div></div>'+
+   '<div class="grid2" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:14px">'+
+   '<div class="card"><h3>Gratis</h3><div style="font:700 26px var(--num,system-ui);margin:6px 0">0 USD</div><ul style="padding-left:18px;margin:0" class="mut">'+li('1 journal')+li('Hasta '+LIM_OPS+' operaciones')+li('Resumen, historial, calendario, estrategias y reglas')+li('Backtest')+'</ul></div>'+
+   '<div class="card" style="border-color:var(--gold)"><h3 style="color:var(--gold)">Pro</h3><div style="font:700 26px var(--num,system-ui);margin:6px 0">'+PRECIO_MES+' USD <span class="mut" style="font-size:14px;font-weight:500">/ mes</span></div><div class="mut" style="margin:-2px 0 6px">o '+PRECIO_ANIO+' USD al año (ahorras '+Math.round((1-PRECIO_ANIO/(PRECIO_MES*12))*100)+'%)</div><ul style="padding-left:18px;margin:0">'+li('Operaciones ilimitadas')+li('Varios journals (fondeo, real, demo)')+li('Análisis completo de tus operaciones')+li('Vista «Todos los journals»')+li('Todo lo del plan Gratis')+'</ul>'+
+   (esPro()&&t!=='sinlimite'?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn sm" target="_blank" rel="noopener" style="text-decoration:none" href="'+wa('de renovación')+'">Renovar por WhatsApp</a></div>':
+    t==='sinlimite'?'':'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn" target="_blank" rel="noopener" style="text-decoration:none" href="'+wa('mensual ('+PRECIO_MES+' USD)')+'">Mensual · '+PRECIO_MES+' USD</a><a class="btn sec" target="_blank" rel="noopener" style="text-decoration:none" href="'+wa('anual ('+PRECIO_ANIO+' USD)')+'">Anual · '+PRECIO_ANIO+' USD</a></div>')+'</div></div>'+
+   '<p class="mut" style="font-size:12.5px;margin-top:12px">Para activar tu plan escríbenos por WhatsApp con tu usuario «'+esc(user)+'». Tus operaciones siempre quedan guardadas, aunque pases al plan Gratis.</p>'}
 function salir(){signOut(auth).then(function(){location.reload()})}
 
 // ====== administrador: usuarios ======
-function contarPend(){getDocs(collection(db,'usuarios')).then(function(q){var n=0;q.forEach(function(d){if(d.data().estado==='pendiente')n++});$('tUsu').textContent='Usuarios'+(n?' ('+n+')':'')}).catch(function(){})}
+function contarPend(){$('tUsu').textContent='Usuarios'}
+function estadoSub(x,sb){var ahora=new Date();
+  if(sb){var v=sb.vence&&sb.vence.toDate?sb.vence.toDate():null;
+    if(v&&v>ahora)return {t:sb.prueba?'prueba':'Pro',v:v,col:sb.prueba?'':'up'};
+    return {t:'gratis',v:v,col:'mut'}}
+  return x.estado==='activo'?{t:'sin límite',v:null,col:'up'}:{t:'—',v:null,col:'mut'}}
 function vUsuarios(){
   $('v-usuarios').innerHTML='<div class="card"><div class="calh"><h3>Usuarios</h3><button class="btn sec sm" id="uR">Actualizar</button></div><div id="uL" class="mut">Cargando…</div></div>';
   $('uR').onclick=vUsuarios;
-  getDocs(collection(db,'usuarios')).then(function(q){
-    var a=[];q.forEach(function(d){var x=d.data();a.push({id:d.id,nombre:x.nombre,estado:x.estado,t:x.creado&&x.creado.toMillis?x.creado.toMillis():0})});
-    var ord={pendiente:0,activo:1,bloqueado:2};a.sort(function(x,y){return (ord[x.estado]-ord[y.estado])||(y.t-x.t)});
+  Promise.all([getDocs(collection(db,'usuarios')),getDocs(collection(db,'suscripciones')).catch(function(){return null})]).then(function(rs){
+    var q=rs[0],subs={};if(rs[1])rs[1].forEach(function(d){subs[d.id]=d.data()});
+    var a=[];q.forEach(function(d){var x=d.data();a.push({id:d.id,nombre:x.nombre,estado:x.estado,sub:subs[d.id]||null,t:x.creado&&x.creado.toMillis?x.creado.toMillis():0})});
+    a.sort(function(x,y){return y.t-x.t});
     if(!a.length){$('uL').textContent='Todavía no se ha registrado nadie.';return}
-    var h='<div class="tw"><table><thead><tr><th>Usuario</th><th>Estado</th><th>Registro</th><th></th></tr></thead><tbody>';
+    var pro=0,pru=0;a.forEach(function(x){var e=estadoSub(x,x.sub);if(e.t==='Pro')pro++;if(e.t==='prueba')pru++});
+    var h='<p class="mut" style="margin:0 0 8px;font-size:13px">'+pro+' en Pro · '+pru+' en prueba · '+a.length+' en total. «Aprobar Copy / Bloquear» controla el acceso al Copy Trading; el Bloqueo también saca a la persona del Journal.</p><div class="tw"><table><thead><tr><th>Usuario</th><th>Plan</th><th>Vence</th><th>Copy Trading</th><th>Registro</th><th></th></tr></thead><tbody>';
     a.forEach(function(x){
-      var col=x.estado==='activo'?'up':x.estado==='bloqueado'?'dn':'';
-      h+='<tr><td>'+esc(x.nombre)+'</td><td class="'+col+'"><b>'+esc(x.estado)+'</b></td><td>'+(x.t?new Date(x.t).toLocaleDateString():'-')+'</td><td>'+
-        (x.estado!=='activo'?'<button class="btn sm" data-u="'+x.id+'" data-e="activo">Aprobar</button> ':'')+
+      var e=estadoSub(x,x.sub),col=x.estado==='activo'?'up':x.estado==='bloqueado'?'dn':'',d=e.v?diasHasta(e.v):null;
+      h+='<tr><td>'+esc(x.nombre)+'</td><td class="'+e.col+'"><b>'+e.t+'</b></td><td>'+(e.v?e.v.toLocaleDateString()+(d!==null&&d>0?' <span class="mut">('+d+' d)</span>':''):'-')+'</td><td class="'+col+'"><b>'+esc(x.estado)+'</b></td><td>'+(x.t?new Date(x.t).toLocaleDateString():'-')+'</td><td>'+
+        '<button class="btn sm" data-p="'+x.id+'" data-d="30">+30 días</button> <button class="btn sm" data-p="'+x.id+'" data-d="365">+1 año</button> <button class="btn sec sm" data-p="'+x.id+'" data-d="7">+7</button> '+
+        (x.estado!=='activo'?'<button class="btn sec sm" data-u="'+x.id+'" data-e="activo">Aprobar Copy</button> ':'')+
         (x.estado!=='bloqueado'?'<button class="btn dng sm" data-u="'+x.id+'" data-e="bloqueado">Bloquear</button>':'')+'</td></tr>'});
     $('uL').innerHTML=h+'</tbody></table></div>';
     Array.prototype.forEach.call($('uL').querySelectorAll('button[data-u]'),function(b){b.onclick=function(){
-      b.disabled=true;updateDoc(doc(db,'usuarios',b.getAttribute('data-u')),{estado:b.getAttribute('data-e')}).then(function(){toast('Listo');vUsuarios();contarPend()}).catch(function(e){b.disabled=false;toast(msgErr(e))})}})
+      b.disabled=true;updateDoc(doc(db,'usuarios',b.getAttribute('data-u')),{estado:b.getAttribute('data-e')}).then(function(){toast('Listo');vUsuarios()}).catch(function(e){b.disabled=false;toast(msgErr(e))})}});
+    Array.prototype.forEach.call($('uL').querySelectorAll('button[data-p]'),function(b){b.onclick=function(){
+      var id=b.getAttribute('data-p'),x=a.filter(function(z){return z.id===id})[0],dias=+b.getAttribute('data-d'),v=x.sub&&x.sub.vence&&x.sub.vence.toDate?x.sub.vence.toDate():null,
+        base=v&&v>new Date()?v:new Date(),nv=new Date(base.getTime()+dias*864e5);b.disabled=true;
+      setDoc(doc(db,'suscripciones',id),{nombre:x.nombre,prueba:(dias===7&&!!(x.sub&&x.sub.prueba)),vence:Timestamp.fromDate(nv),actualizado:serverTimestamp()},{merge:true})
+        .then(function(){toast(x.nombre+': Pro hasta '+nv.toLocaleDateString())}).then(vUsuarios).catch(function(e){b.disabled=false;toast(msgErr(e))})}})
   }).catch(function(e){$('uL').textContent='No se pudo cargar: '+msgErr(e)})}
 
 // ====== calculos ======
@@ -498,6 +558,7 @@ function pintaCuenta(){
 }
 function nuevoJournalForm(){
   if(ALL.diarios.length>=10){toast('Máximo 10 journals');return}
+  if(!esPro()&&ALL.diarios.length>=LIM_DIARIOS){toast('El plan Gratis incluye 1 journal. Pasa a Pro para crear más.');irSus();return}
   $('modalBody').innerHTML='<h3 style="margin-bottom:10px">Nuevo journal</h3><p class="mut" style="margin:0 0 10px;font-size:13px">Cada journal tiene sus propias operaciones, notas, capital y estadísticas.</p><div class="form">'+
    '<div class="full"><label>Nombre</label><input id="njN" maxlength="40" placeholder="Ej: FTMO 100k, Exness real, Demo prácticas"></div>'+
    '<div><label>Tipo de cuenta</label><select id="njT">'+Object.keys(CT).map(function(k){return '<option value="'+k+'">'+CT[k]+'</option>'}).join('')+'</select></div>'+
@@ -512,8 +573,8 @@ function nuevoJournalForm(){
 function render(){
   pintaCuenta();
   Array.prototype.forEach.call($('tabs').children,function(el){el.classList.toggle('on',el.getAttribute('data-t')===tab)});
-  ['resumen','nueva','historial','analisis','estrategias','calendario','global','reglas','usuarios','ajustes'].forEach(function(t){$('v-'+t).classList.toggle('hide',t!==tab)});
-  ({resumen:vResumen,nueva:vNueva,historial:vHistorial,analisis:vAnalisis,estrategias:vEstrategias,calendario:vCalendario,global:vGlobal,reglas:vReglas,usuarios:vUsuarios,ajustes:vAjustes})[tab]();
+  ['resumen','nueva','historial','analisis','estrategias','calendario','global','suscripcion','reglas','usuarios','ajustes'].forEach(function(t){$('v-'+t).classList.toggle('hide',t!==tab)});
+  ({resumen:vResumen,nueva:vNueva,historial:vHistorial,analisis:vAnalisis,estrategias:vEstrategias,calendario:vCalendario,global:vGlobal,suscripcion:vSuscripcion,reglas:vReglas,usuarios:vUsuarios,ajustes:vAjustes})[tab]();
 }
 
 
@@ -716,6 +777,7 @@ function curvaG(ops,ini){
   var d=pts.map(function(v,i){return (i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)}).join(' '),c=pts[pts.length-1]>=pts[0]?'#27c281':'#ef5b5b',y0=y(ini);
   return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Curva de capital combinada"><line x1="'+p+'" x2="'+(W-10)+'" y1="'+y0+'" y2="'+y0+'" stroke="#2a313c" stroke-dasharray="4 4"/><path d="'+d+'" fill="none" stroke="'+c+'" stroke-width="2.5"/><circle cx="'+x(pts.length-1)+'" cy="'+y(pts[pts.length-1])+'" r="4" fill="'+c+'"/><text x="4" y="'+(y(mx)+4)+'">'+Math.round(mx)+'</text><text x="4" y="'+(y(mn)+4)+'">'+Math.round(mn)+'</text></svg>'}
 function vGlobal(){
+  if(!esPro()){$('v-global').innerHTML=proCard('Todos los journals');$('irSus').onclick=irSus;return}
   sync();var corto={fondeo:'Fondeo',real:'Real',demo:'Demo'};
   var js=ALL.diarios.filter(function(d){return gFiltro==='todos'||d.tipo===gFiltro});
   var ids={};js.forEach(function(d){ids[d.id]=1});
@@ -789,6 +851,7 @@ function guardarOp(o){
   var f=$('fFecha').value,ent=num('fEnt'),sal=num('fSal'),lotes=num('fLotes'),pl=num('fPL');
   if(!f){$('fErr').textContent='Falta la fecha';return}
   if(!lotes||lotes<=0){$('fErr').textContent='Pon los lotes';return}
+  if(!o&&!esPro()&&ALL.ops.length>=LIM_OPS){$('fErr').textContent='Plan Gratis: llegaste al límite de '+LIM_OPS+' operaciones. Pasa a Pro para seguir registrando.';return}
   var r={id:o?o.id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),fecha:f,hora:$('fHora').value,sim:$('fSim').value.trim()||D.cfg.simbolo,dir:dir,lotes:lotes,
     ent:ent,sl:num('fSL'),tp:num('fTP'),sal:sal,setup:$('fSet').value.trim(),emo:$('fEmo').value,plan:$('fPlan').value,notas:$('fNotas').value.trim()};
   var auto=false;
@@ -854,6 +917,7 @@ function barrasAn(rows,lab){
   return rows.map(function(r){var w=Math.abs(r.st.tot)/mx*50;
     return '<div class="arow"><span>'+esc(lab?lab(r.k):r.k)+'</span><div class="ab"><i style="'+(r.st.tot>=0?'left:50%':'right:50%')+';width:'+w.toFixed(1)+'%;background:var('+(r.st.tot>=0?'--up':'--dn')+')"></i></div><span class="av '+cls(r.st.tot)+'">'+fmt(r.st.tot)+'</span><span class="an">'+r.st.n+(r.st.n===1?' op':' ops')+' · '+r.st.wr.toFixed(0)+'% acierto</span></div>'}).join('')}
 function vAnalisis(){
+  if(!esPro()){$('v-analisis').innerHTML=proCard('El análisis');$('irSus').onclick=irSus;return}
   var ops=D.ops;
   if(!ops.length){$('v-analisis').innerHTML='<div class="card"><div class="empty">Aún no hay operaciones para analizar.</div></div>';return}
   var DIAS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
@@ -1019,6 +1083,7 @@ function importarMT(txt){
   var pre='mt'+(r.cuenta||'')+'_',ya={};ALL.ops.forEach(function(o){ya[o.id]=1});
   var nuevas=r.ops.filter(function(x){return !ya[pre+x.pos]}),dup=r.ops.length-nuevas.length;
   if(!nuevas.length){alert('Las '+r.ops.length+' operaciones de ese informe ya estaban importadas.');return}
+  if(!esPro()&&ALL.ops.length+nuevas.length>LIM_OPS){alert('El plan Gratis permite hasta '+LIM_OPS+' operaciones y con esta importación pasarías el límite. Pasa a Pro para importar todo.');return}
   if(!confirm('Se importarán '+nuevas.length+' operaciones nuevas'+(dup?' ('+dup+' ya existían y se omiten)':'')+' al journal "'+(D.cfg.cuentaNom||D.cfg.cuenta)+'". Resultado neto: '+fmt(nuevas.reduce(function(a,x){return a+x.pl},0))+'. ¿Continuar?'))return;
   var ops=nuevas.map(function(x){return {id:pre+x.pos,fecha:x.ap.slice(0,10).replace(/\./g,'-'),hora:x.ap.slice(11,16),sim:x.sim,dir:x.dir,lotes:x.lotes,ent:x.ent,sl:x.sl,tp:x.tp,sal:x.sal,pl:x.pl,auto:false,setup:'',emo:'',plan:'',notas:'',imgs:[],jid:ALL.activo,mt:true,cierre:x.cierre.slice(0,10).replace(/\./g,'-')+' '+x.cierre.slice(11,16)}});
   toast('Importando…');
