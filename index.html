@@ -107,6 +107,7 @@ svg text{fill:var(--mut);font-size:11px}
 .lb{position:fixed;inset:0;background:#000e;z-index:99;display:flex;align-items:center;justify-content:center;padding:12px}
 .lb img{max-width:100%;max-height:100%;border-radius:8px}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--gold);color:#1a1405;padding:10px 16px;border-radius:10px;font-weight:700;z-index:99}
+.jwbox{margin-top:14px;padding:12px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03)}.jwfila{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);margin-top:6px;cursor:pointer;font-size:14px;border-color:var(--line)}.jwfila span:nth-child(2){opacity:.6;font-size:12px}.jwfila b{color:var(--gold)}.jwfila.sel{border-color:var(--gold);background:rgba(240,185,11,.08)}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#05080f">
@@ -479,7 +480,7 @@ function bannerSub(){var b=$('bSus');if(!SUB||(SUB.tipo!=='prueba'&&SUB.tipo!=='
   if(SUB.tipo==='prueba'){var d=Math.max(0,diasHasta(SUB.vence));b.innerHTML='<span><b style="color:var(--gold)">Prueba Pro gratis</b> · '+(d===1?'te queda 1 día':'te quedan '+d+' días')+'</span>'+btn}
   else b.innerHTML='<span><b>Plan Gratis</b> · 1 journal · '+ALL.ops.length+' de '+LIM_OPS+' operaciones</span>'+btn;
   b.classList.remove('hide')}
-function entrar(){bannerSub();$('tSus').classList.toggle('hide',esAdmin);$('hola').textContent='· '+user;$('tUsu').classList.toggle('hide',!esAdmin);pantalla('app');tab='resumen';render();if(esAdmin)contarPend()}
+function entrar(){bannerSub();$('tSus').classList.toggle('hide',esAdmin);$('hola').textContent='· '+user;$('tUsu').classList.toggle('hide',!esAdmin);pantalla('app');tab='resumen';render();if(esAdmin)contarPend();if(PAGO_WOMPI&&!esAdmin)esperarWompiJ()}
 
 // ====== SUSCRIPCIÓN (alumno) ======
 function ppLink(m,per){return 'https://www.paypal.com/cgi-bin/webscr?cmd=_xclick&business='+encodeURIComponent(PAYPAL)+'&item_name='+encodeURIComponent('Gold Journal Pro '+per+' - usuario '+user)+'&amount='+m+'&currency_code=USD&no_shipping=1&custom='+encodeURIComponent(uid||'')}
@@ -496,8 +497,34 @@ function vSuscripcion(){
    '<div class="card" style="border-color:var(--gold)"><h3 style="color:var(--gold)">Pro</h3><div style="font:700 26px var(--num,system-ui);margin:6px 0">'+PRECIO_MES+' USD <span class="mut" style="font-size:14px;font-weight:500">/ mes</span></div><div class="mut" style="margin:-2px 0 6px">o '+PRECIO_ANIO+' USD al año (ahorras '+Math.round((1-PRECIO_ANIO/(PRECIO_MES*12))*100)+'%)</div><ul style="padding-left:18px;margin:0">'+li('Operaciones ilimitadas')+li('Varios journals (fondeo, real, demo)')+li('Análisis completo de tus operaciones')+li('Vista «Todos los journals»')+li('Todo lo del plan Gratis')+'</ul>'+
    (esPro()&&t!=='sinlimite'?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn sm" target="_blank" rel="noopener" style="text-decoration:none" href="'+wa('de renovación')+'">Renovar por WhatsApp</a></div>':
     t==='sinlimite'?'':'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn" target="_blank" rel="noopener" style="text-decoration:none" href="'+wa('mensual ('+PRECIO_MES+' USD)')+'">Mensual · '+PRECIO_MES+' USD</a><a class="btn sec" target="_blank" rel="noopener" style="text-decoration:none" href="'+wa('anual ('+PRECIO_ANIO+' USD)')+'">Anual · '+PRECIO_ANIO+' USD</a></div>')+
-    (t==='sinlimite'?'':'<div class="mut" style="font-size:12px;margin:14px 0 6px">Pagar con PayPal</div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" target="_blank" rel="noopener" style="text-decoration:none" href="'+ppLink(PRECIO_MES,'mensual')+'">PayPal · '+PRECIO_MES+' USD / mes</a><a class="btn sec" target="_blank" rel="noopener" style="text-decoration:none" href="'+ppLink(PRECIO_ANIO,'anual')+'">PayPal · '+PRECIO_ANIO+' USD / año</a></div><p class="mut" style="font-size:12px;margin:8px 0 0">Después de pagar, envíanos el comprobante por WhatsApp con tu usuario y activamos tu plan.</p>')+'</div></div>'+
-   '<p class="mut" style="font-size:12.5px;margin-top:12px">Para activar tu plan escríbenos por WhatsApp con tu usuario «'+esc(user)+'». Tus operaciones siempre quedan guardadas, aunque pases al plan Gratis.</p>'}
+    (t==='sinlimite'?'':'<div class="mut" style="font-size:12px;margin:14px 0 6px">Pagar con PayPal</div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" target="_blank" rel="noopener" style="text-decoration:none" href="'+ppLink(PRECIO_MES,'mensual')+'">PayPal · '+PRECIO_MES+' USD / mes</a><a class="btn sec" target="_blank" rel="noopener" style="text-decoration:none" href="'+ppLink(PRECIO_ANIO,'anual')+'">PayPal · '+PRECIO_ANIO+' USD / año</a></div><p class="mut" style="font-size:12px;margin:8px 0 0">Después de pagar, envíanos el comprobante por WhatsApp con tu usuario y activamos tu plan.</p>')+(t==='sinlimite'?'':'<div id="jWompi"></div>')+'</div></div>'+
+   '<p class="mut" style="font-size:12.5px;margin-top:12px">Para activar tu plan escríbenos por WhatsApp con tu usuario «'+esc(user)+'». Tus operaciones siempre quedan guardadas, aunque pases al plan Gratis.</p>';if(t!=='sinlimite')pintarWompiJ()}
+// ====== Pago en pesos con Wompi (PSE, Nequi, tarjeta) · precio del día con la TRM oficial ======
+var SERVIDOR='https://iags-pagos.sanfel0586.workers.dev',PAGO_WOMPI=new URLSearchParams(location.search).get('pago')==='wompi',WPLAN='jmes';
+function pintarWompiJ(){var c=$('jWompi');if(!c)return;
+  fetch(SERVIDOR+'/wompi/precios').then(function(r){return r.ok?r.json():null}).then(function(d){
+    if(!d||!d.activo||!d.journal||!$('jWompi'))return;
+    var N={jmes:'1 mes',janio:'1 año'},f=function(n){return Number(n).toLocaleString('es-CO')};
+    var pinta=function(){var en=window.I18N&&I18N.lang&&I18N.lang!=='es';
+      c.innerHTML='<div class="jwbox"><div class="mut" style="font-size:12px;margin-bottom:2px">Pagar en pesos colombianos</div><div class="mut" style="font-size:11.5px;opacity:.8;margin-bottom:6px">TRM de hoy: '+f(d.trm)+' ('+esc(d.fecha)+')</div>'+
+        ['jmes','janio'].map(function(k){return '<div class="jwfila'+(k===WPLAN?' sel':'')+'" data-jw="'+k+'"><span>'+N[k]+'</span><span>'+d.journal[k].usd+' USD</span><b>'+f(d.journal[k].cop)+' COP</b></div>'}).join('')+
+        '<button class="btn" id="jwPagar" style="width:100%;margin-top:10px">'+(en?'Pay '+(WPLAN==='jmes'?'1 month':'1 year'):'Pagar '+N[WPLAN])+' · '+f(d.journal[WPLAN].cop)+' COP</button>'+
+        '<div class="mut" style="font-size:11.5px;margin-top:6px;text-align:center">PSE · Nequi · Bancolombia · tarjetas · vía Wompi</div></div>';
+      c.querySelectorAll('[data-jw]').forEach(function(x){x.onclick=function(){WPLAN=x.getAttribute('data-jw');pinta()}});
+      $('jwPagar').onclick=function(){var b=this;b.disabled=true;b.textContent=en?'Opening Wompi…':'Abriendo Wompi…';
+        auth.currentUser.getIdToken().then(function(token){
+          return fetch(SERVIDOR+'/wompi/checkout',{method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({producto:'journal',plan:WPLAN,token:token,vuelta:location.origin+location.pathname+'?pago=wompi'})})
+        }).then(function(r){return r.json().then(function(x){if(!r.ok||!x.url)throw new Error(x.error||'No se pudo abrir Wompi');location.href=x.url})})
+        .catch(function(e){toast(e.message);pinta()})}};
+    pinta()}).catch(function(){})}
+function esperarWompiJ(){history.replaceState(null,'',location.pathname);PAGO_WOMPI=false;tab='suscripcion';render();
+  toast('Estamos confirmando tu pago con Wompi…');
+  var antes=SUB&&SUB.vence?SUB.vence.getTime():0,n=0;
+  var mira=function(){getDoc(refSub()).then(function(sd){var x=sd.exists()?sd.data():{},v=x.vence&&x.vence.toDate?x.vence.toDate():null;
+    if(v&&v.getTime()>antes&&v>new Date()&&!x.prueba){SUB={tipo:'activa',vence:v};bannerSub();if(tab==='suscripcion')render();toast('¡Gold Journal Pro activo hasta el '+v.toLocaleDateString('es-CO')+'! Gracias.');return}
+    if(++n<30)setTimeout(mira,4000);else toast('Tu pago está registrado. Si en unos minutos no se activa, escríbenos por WhatsApp con tu usuario.')}).catch(function(){if(++n<30)setTimeout(mira,4000)})};
+  mira()}
 function salir(){signOut(auth).then(function(){location.reload()})}
 
 // ====== administrador: usuarios ======
