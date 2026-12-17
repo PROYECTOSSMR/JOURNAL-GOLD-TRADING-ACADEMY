@@ -107,7 +107,7 @@ svg text{fill:var(--mut);font-size:11px}
 .lb{position:fixed;inset:0;background:#000e;z-index:99;display:flex;align-items:center;justify-content:center;padding:12px}
 .lb img{max-width:100%;max-height:100%;border-radius:8px}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--gold);color:#1a1405;padding:10px 16px;border-radius:10px;font-weight:700;z-index:99}
-.jwbox{margin-top:14px;padding:12px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03)}.jwfila{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);margin-top:6px;cursor:pointer;font-size:14px;border-color:var(--line)}.jwfila span:nth-child(2){opacity:.6;font-size:12px}.jwfila b{color:var(--gold)}.jwfila.sel{border-color:var(--gold);background:rgba(240,185,11,.08)}
+.jwbox{margin-top:14px;padding:12px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03)}.jwfila{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);margin-top:6px;cursor:pointer;font-size:14px;border-color:var(--line)}.jwfila span:nth-child(2){opacity:.6;font-size:12px}.jwfila b{color:var(--gold)}.jwfila.sel{border-color:var(--gold);background:rgba(240,185,11,.08)}.jppbox{background:linear-gradient(180deg,rgba(255,196,57,.06),rgba(255,255,255,.02))}.jppBtns{margin-top:10px;background:#f3f4f6;border-radius:12px;padding:10px 10px 2px}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#05080f">
@@ -497,8 +497,11 @@ function vSuscripcion(){
    '<div class="card" style="border-color:var(--gold)"><h3 style="color:var(--gold)">Pro</h3><div style="font:700 26px var(--num,system-ui);margin:6px 0">'+PRECIO_MES+' USD <span class="mut" style="font-size:14px;font-weight:500">/ mes</span></div><div class="mut" style="margin:-2px 0 6px">o '+PRECIO_ANIO+' USD al año (ahorras '+Math.round((1-PRECIO_ANIO/(PRECIO_MES*12))*100)+'%)</div><ul style="padding-left:18px;margin:0">'+li('Operaciones ilimitadas')+li('Varios journals (fondeo, real, demo)')+li('Análisis completo de tus operaciones')+li('Vista «Todos los journals»')+li('Todo lo del plan Gratis')+'</ul>'+
    (esPro()&&t!=='sinlimite'?'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn sm" target="_blank" rel="noopener" style="text-decoration:none" href="'+wa('de renovación')+'">Renovar por WhatsApp</a></div>':
     t==='sinlimite'?'':'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn" target="_blank" rel="noopener" style="text-decoration:none" href="'+wa('mensual ('+PRECIO_MES+' USD)')+'">Mensual · '+PRECIO_MES+' USD</a><a class="btn sec" target="_blank" rel="noopener" style="text-decoration:none" href="'+wa('anual ('+PRECIO_ANIO+' USD)')+'">Anual · '+PRECIO_ANIO+' USD</a></div>')+
-    (t==='sinlimite'?'':'<div class="mut" style="font-size:12px;margin:14px 0 6px">Pagar con PayPal</div><div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" target="_blank" rel="noopener" style="text-decoration:none" href="'+ppLink(PRECIO_MES,'mensual')+'">PayPal · '+PRECIO_MES+' USD / mes</a><a class="btn sec" target="_blank" rel="noopener" style="text-decoration:none" href="'+ppLink(PRECIO_ANIO,'anual')+'">PayPal · '+PRECIO_ANIO+' USD / año</a></div><p class="mut" style="font-size:12px;margin:8px 0 0">Después de pagar, envíanos el comprobante por WhatsApp con tu usuario y activamos tu plan.</p>')+(t==='sinlimite'?'':'<div id="jWompi"></div>')+'</div></div>'+
-   '<p class="mut" style="font-size:12.5px;margin-top:12px">Para activar tu plan escríbenos por WhatsApp con tu usuario «'+esc(user)+'». Tus operaciones siempre quedan guardadas, aunque pases al plan Gratis.</p>';if(t!=='sinlimite')pintarWompiJ()}
+    (t==='sinlimite'?'':'<div class="jwbox jppbox"><div class="mut" style="font-size:12px;margin-bottom:2px">Pagar con PayPal o tarjeta internacional</div><div class="mut" style="font-size:11.5px;opacity:.8;margin-bottom:6px">Se activa solo al instante</div>'+
+      '<div class="jwfila'+(JPP==='jmes'?' sel':'')+'" data-jp="jmes"><span>1 mes</span><span></span><b>'+PRECIO_MES+' USD</b></div>'+
+      '<div class="jwfila'+(JPP==='janio'?' sel':'')+'" data-jp="janio"><span>1 año</span><span></span><b>'+PRECIO_ANIO+' USD</b></div>'+
+      '<div id="jPP" class="jppBtns"><div class="mut" style="font-size:12px">Cargando PayPal…</div></div></div>')+(t==='sinlimite'?'':'<div id="jWompi"></div>')+'</div></div>'+
+   '<p class="mut" style="font-size:12.5px;margin-top:12px">Para activar tu plan escríbenos por WhatsApp con tu usuario «'+esc(user)+'». Tus operaciones siempre quedan guardadas, aunque pases al plan Gratis.</p>';if(t!=='sinlimite'){pintarWompiJ();pintarPayPalJ()}}
 // ====== Pago en pesos con Wompi (PSE, Nequi, tarjeta) · precio del día con la TRM oficial ======
 var SERVIDOR='https://iags-pagos.sanfel0586.workers.dev',PAGO_WOMPI=new URLSearchParams(location.search).get('pago')==='wompi',WPLAN='jmes';
 function pintarWompiJ(){var c=$('jWompi');if(!c)return;
@@ -518,8 +521,30 @@ function pintarWompiJ(){var c=$('jWompi');if(!c)return;
         }).then(function(r){return r.json().then(function(x){if(!r.ok||!x.url)throw new Error(x.error||'No se pudo abrir Wompi');location.href=x.url})})
         .catch(function(e){toast(e.message);pinta()})}};
     pinta()}).catch(function(){})}
-function esperarWompiJ(){history.replaceState(null,'',location.pathname);PAGO_WOMPI=false;tab='suscripcion';render();
-  toast('Estamos confirmando tu pago con Wompi…');
+// ====== PayPal automático (USD): el servidor activa Pro al recibir el aviso de PayPal ======
+var PAYPAL_CLIENT='BAAmk6dSuJboyaeUmhSWrmyzdcIc8stgWh0SPDtMy4e62XypHPkdMhHQ0RycxNYbtCRJjgtY6LJ4gaWuVM',ppCarga=null,JPP='jmes';
+function sdkPayPal(loc){return new Promise(function(ok,mal){var sc=document.createElement('script');
+  sc.src='https://www.paypal.com/sdk/js?client-id='+encodeURIComponent(PAYPAL_CLIENT)+'&currency=USD&intent=capture&components=buttons'+(loc?'&locale='+loc:'');
+  sc.onload=function(){window.paypal&&window.paypal.Buttons?ok(window.paypal):(sc.remove(),mal(new Error('PayPal no cargó')))};
+  sc.onerror=function(){sc.remove();mal(new Error('No se pudo cargar PayPal'))};document.head.appendChild(sc)})}
+function cargarPayPal(){if(window.paypal&&window.paypal.Buttons)return Promise.resolve(window.paypal);if(ppCarga)return ppCarga;
+  ppCarga=sdkPayPal(window.I18N&&I18N.lang==='en'?'en_US':'es_XC').catch(function(){return sdkPayPal('es_ES')}).catch(function(){return sdkPayPal('')})
+    .catch(function(e){ppCarga=null;throw e});return ppCarga}
+function pintarPayPalJ(){var c=$('jPP');if(!c)return;
+  document.querySelectorAll('[data-jp]').forEach(function(x){x.onclick=function(){JPP=x.getAttribute('data-jp');
+    document.querySelectorAll('[data-jp]').forEach(function(y){y.classList.toggle('sel',y===x)})}});
+  cargarPayPal().then(function(pp){if(!$('jPP'))return;c=$('jPP');c.innerHTML='';
+    pp.Buttons({style:{layout:'vertical',color:'gold',shape:'pill',label:'pay',height:42},
+      createOrder:function(d,actions){var anual=JPP==='janio',precio=anual?PRECIO_ANIO:PRECIO_MES;
+        return actions.order.create({intent:'CAPTURE',purchase_units:[{reference_id:JPP,custom_id:uid+'|'+JPP,
+          description:'Gold Journal Pro '+(anual?'anual':'mensual')+' · '+(user||''),amount:{currency_code:'USD',value:String(precio)}}],
+          application_context:{brand_name:'Gold Trading Academy',shipping_preference:'NO_SHIPPING',user_action:'PAY_NOW'}})},
+      onApprove:function(d,actions){return actions.order.capture().then(function(){c.innerHTML='<div style="color:var(--up,#34f5b5);font-weight:700">✓ Pago recibido. Activando tu plan…</div>';esperarWompiJ(true)})},
+      onCancel:function(){toast('Pago cancelado')},
+      onError:function(e){console.error(e);toast('PayPal no pudo procesar el pago. Intenta de nuevo o con otra tarjeta.')}}).render(c)
+  }).catch(function(e){if($('jPP'))$('jPP').innerHTML='<div class="mut" style="font-size:12px">'+esc(e.message)+'. Revisa tu conexión o desactiva el bloqueador de anuncios / VPN y recarga.</div>'})}
+function esperarWompiJ(pp){history.replaceState(null,'',location.pathname);PAGO_WOMPI=false;if(!pp){tab='suscripcion';render()}
+  toast(pp?'Estamos confirmando tu pago con PayPal…':'Estamos confirmando tu pago con Wompi…');
   var antes=SUB&&SUB.vence?SUB.vence.getTime():0,n=0;
   var mira=function(){getDoc(refSub()).then(function(sd){var x=sd.exists()?sd.data():{},v=x.vence&&x.vence.toDate?x.vence.toDate():null;
     if(v&&v.getTime()>antes&&v>new Date()&&!x.prueba){SUB={tipo:'activa',vence:v};bannerSub();if(tab==='suscripcion')render();toast('¡Gold Journal Pro activo hasta el '+v.toLocaleDateString('es-CO')+'! Gracias.');return}
